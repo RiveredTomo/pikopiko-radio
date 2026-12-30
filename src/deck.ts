@@ -1,7 +1,7 @@
 import { FS, regsAt, wavHeader, type Options, type Rendered } from './render';
 import type { Regs, Song } from './types';
 
-export interface Track { song: Song; pcm: Blob; frames: Float32Array; sec: number; opt: Options }
+export interface Track { song: Song; pcm: Blob; frames: Float32Array; sec: number; opt: Options; fs: number; ch: number }
 
 /** 曲を音声にする係。1つずつ順番に処理する */
 export class Renderer {
@@ -10,9 +10,9 @@ export class Renderer {
   private wait = new Map<number, { ok: (t: Track) => void; ng: (e: Error) => void; song: Song; opt: Options }>();
   constructor() {
     this.w.onmessage = (e: MessageEvent<{ id: number } & Rendered>) => {
-      const { id, pcm, frames } = e.data, j = this.wait.get(id)!;
+      const { id, pcm, frames, fs, ch } = e.data, j = this.wait.get(id)!;
       this.wait.delete(id);
-      j.ok({ song: j.song, opt: j.opt, frames, sec: pcm.length / FS, pcm: new Blob([pcm]) });
+      j.ok({ song: j.song, opt: j.opt, frames, fs, ch, sec: pcm.length / fs / ch, pcm: new Blob([pcm]) });
     };
     this.w.onerror = (e) => { for (const j of this.wait.values()) j.ng(new Error(e.message)); this.wait.clear(); };
   }
@@ -85,10 +85,12 @@ export class Deck {
 
   /** リールを掛け替える */
   mount(tracks: Track[], at = 0) {
+    // 形式の違う音声はつなげない
+    tracks = tracks.filter((x) => x.opt.chip === tracks[0].opt.chip);
     let t = 0;
     this.reel = tracks.map((track) => { const x = { track, at: t }; t += track.sec; return x; });
     const bytes = tracks.reduce((a, x) => a + x.pcm.size, 0);
-    this.blob = new Blob([wavHeader(bytes), ...tracks.map((x) => x.pcm)], { type: 'audio/wav' });
+    this.blob = new Blob([wavHeader(bytes, tracks[0].fs, tracks[0].ch), ...tracks.map((x) => x.pcm)], { type: 'audio/wav' });
     this.silent = false; this.asked = false; this.fails = 0;
     this.load(at);
     this.index = -1; this.watch();

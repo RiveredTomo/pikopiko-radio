@@ -4,6 +4,7 @@
  *   ベース → 地面の高さ / ドラム → 地面の草花
  */
 import type { Style } from './styles';
+import { TONES, wave } from './sfc/tones';
 import type { Note, Regs, Song } from './types';
 
 const COL = 8; // 1行(16分音符)の幅
@@ -203,7 +204,9 @@ export class Scene {
   }
 }
 
-/** チャンネルごとの波形。音源のレジスタ値から描く */
+/** スーパーファミコン風の音色番号(16から)の、1周期の中の高さ */
+const sample = (code: number, ph: number) => wave(TONES[code - 16])[Math.floor(ph * 64)];
+/** パートごとの波形。音源の状態から描く */
 export function drawScope(cv: HTMLCanvasElement, ch: number, r: Regs | null, color: string) {
   const g = cv.getContext('2d')!, W = cv.width, H = cv.height, mid = H / 2;
   g.clearRect(0, 0, W, H); g.fillStyle = color;
@@ -217,10 +220,12 @@ export function drawScope(cv: HTMLCanvasElement, ch: number, r: Regs | null, col
     if (!r) plot(x, 0);
     else if (ch < 2) {
       const [per, vol, duty] = ch ? r.p2 : r.p1, ph = (cyc / (16 * (per + 1))) % 1;
-      plot(x, vol ? (ph < [0.125, 0.25, 0.5, 0.75][duty] ? 1 : -1) * (vol / 15) : 0);
+      if (duty >= 16) plot(x, sample(duty, ph) * (vol / 15) * 1.4);
+      else plot(x, vol ? (ph < [0.125, 0.25, 0.5, 0.75][duty] ? 1 : -1) * (vol / 15) : 0);
     } else if (ch === 2) {
       const ph = (cyc / (32 * (r.tri[0] + 1))) % 1;
-      plot(x, r.tri[1] ? Math.round((ph < 0.5 ? 1 - ph * 4 : ph * 4 - 3) * 8) / 8 : 0);
+      if (r.tri[1] >= 16) plot(x, sample(r.tri[1], ph) * 0.8);
+      else plot(x, r.tri[1] ? Math.round((ph < 0.5 ? 1 - ph * 4 : ph * 4 - 3) * 8) / 8 : 0);
     } else {
       const [per, vol] = r.noise, hold = 1 + Math.floor(per / 3), k = Math.floor(x / hold);
       plot(x, vol ? (rnd(k + Math.floor(r.pos * 60)) * 2 - 1) * (vol / 12) : 0);

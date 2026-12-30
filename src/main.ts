@@ -1,6 +1,7 @@
 import { compose, makeCode, SEEDS } from './composer';
 import { Radio, songOf } from './radio';
 import { drawScope, Scene } from './scene';
+import { namesOf } from './sfc/setup';
 import { saved, save, type Item } from './store';
 import { STYLES, styleById } from './styles';
 
@@ -22,9 +23,10 @@ $('styles').innerHTML = [{ id: 'auto', name: 'おまかせ', genre: '毎曲か�
     const n = s.bg.length + 1, stops = [...s.bg, s.g].map((c, i) => `${c} ${(i / n) * 100}% ${((i + 1) / n) * 100}%`).join();
     return `<button data-style="${s.id}" aria-pressed="false"><i style="background:linear-gradient(${s.id === 'auto' ? '90deg,' : ''}${stops});--dot:${s.dot}"></i><span>${s.name}<br><small>${s.genre}</small></span></button>`;
   }).join('');
-$('channels').innerHTML = NAMES.map((n, i) => `<button data-ch="${i}" aria-pressed="false" aria-label="${n} ${PARTS[i]}を消音"><canvas width="120" height="36" aria-hidden="true"></canvas><span><em>${PARTS[i]}</em>${n}</span></button>`).join('');
+$('channels').innerHTML = NAMES.map((n, i) => `<button data-ch="${i}" aria-pressed="false" aria-label="${PARTS[i]}を消音"><canvas width="120" height="36" aria-hidden="true"></canvas><span><em>${PARTS[i]}</em><b>${n}</b></span></button>`).join('');
 const styleBtns = [...document.querySelectorAll<HTMLButtonElement>('#styles button')];
 const chBtns = [...document.querySelectorAll<HTMLButtonElement>('#channels button')];
+const chipBtns = [...document.querySelectorAll<HTMLButtonElement>('#chips button')];
 const scopes = chBtns.map((b) => b.querySelector('canvas')!);
 const LABEL: Record<string, string> = { I: 'イントロ', O: '終わり' };
 
@@ -52,9 +54,14 @@ function showSong() {
   note('この番号を入れると、いつでも同じ曲が鳴ります。');
   $('form').innerHTML = s.sections.map((x) => `<i style="flex:${x.bars}" title="${LABEL[x.key] ?? x.key}"><b style="width:0"></b></i>`).join('');
   list('history', saved.past.slice(-6).reverse(), '流れた曲がここに並びます。');
-  scene.load(s, st);
+  scene.load(s, st); showChip();
   try { if (location.hash.slice(1) !== s.code) location.replace(`#${s.code}`); } catch { /* 使えない環境では番号だけ表示する */ }
   showFavs(); showState(); paint();
+}
+/** 選んでいる音源と、各パートを鳴らしている音の名前 */
+function showChip() {
+  chipBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.chip === saved.chip)));
+  (saved.chip === 'sfc' ? namesOf(radio.current) : NAMES).forEach((n, i) => { chBtns[i].querySelector('b')!.textContent = n; });
 }
 function showFavs() {
   const on = saved.favs.some((x) => x.code === radio.current.code);
@@ -112,6 +119,11 @@ $('play').onclick = () => radio.toggle();
 $('next').onclick = () => radio.next();
 $('prev').onclick = () => radio.prev();
 $('styles').onclick = (e) => { const b = button(e); if (b) { radio.setMode(b.dataset.style!); showFavs(); } };
+$('chips').onclick = (e) => {
+  const c = button(e)?.dataset.chip;
+  if (!c || c === saved.chip) return;
+  saved.chip = c === 'sfc' ? 'sfc' : 'fc'; save(); showChip(); void radio.retune();
+};
 $('favmode').onclick = () => { radio.setMode(saved.mode === 'fav' ? 'auto' : 'fav'); showFavs(); };
 $('fav').onclick = () => {
   const { code, title } = radio.current, i = saved.favs.findIndex((x) => x.code === code);

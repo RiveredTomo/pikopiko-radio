@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ピコピコラジオ</title>
-<meta name="description" content="ファミコン風の8-bit BGMを自動で作曲し、流し続けるミュージックプレイヤー">
+<meta name="description" content="ファミコン風・スーパーファミコン風のBGMを自動で作曲し、流し続けるミュージックプレイヤー">
 <meta name="theme-color" content="#3cbcfc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -37,6 +37,14 @@
     <button id="fav" aria-pressed="false" aria-label="お気に入り"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-line" fill-rule="evenodd" d="M2 3h1V2h4v1h2V2h4v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V4h1zM3 4v4h1v1h1v1h1v1h1v1h2v-1h1v-1h1V9h1V8h1V4h-1V4H9v1H7V4z"/><path class="i-fill" d="M2 3h1V2h4v1h2V2h4v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V4h1z"/></svg></button>
   </section>
 
+  <section aria-labelledby="h-chip">
+    <h3 id="h-chip">音源</h3>
+    <div id="chips" role="group" aria-labelledby="h-chip">
+      <button type="button" data-chip="fc" aria-pressed="false">ファミコン風<small>電子音の4パート</small></button>
+      <button type="button" data-chip="sfc" aria-pressed="false">スーパーファミコン風<small>楽器の音と残響</small></button>
+    </div>
+  </section>
+
   <section aria-labelledby="h-style">
     <h3 id="h-style">曲調</h3>
     <div id="styles" role="group" aria-labelledby="h-style"></div>
@@ -63,7 +71,7 @@
   </section>
 
   <section aria-labelledby="h-ch">
-    <h3 id="h-ch">チャンネル<small>押すと消音</small></h3>
+    <h3 id="h-ch">パート<small>押すと消音</small></h3>
     <div id="channels"></div>
   </section>
 

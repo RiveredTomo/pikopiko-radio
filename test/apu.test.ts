@@ -68,7 +68,7 @@ describe('演奏ドライバ', () => {
   });
 });
 describe('音声への書き出し', () => {
-  const song = compose('waltz', 1), a = renderSong(song, { tempo: 1, mute: [] }), sec = a.pcm.length / OUT;
+  const song = compose('waltz', 1), a = renderSong(song, { tempo: 1, mute: [], chip: 'fc' }), sec = a.pcm.length / OUT;
   it('曲の最後まで入り、音が割れず、前後は無音でつながる', () => {
     let peak = 0; for (const v of a.pcm) peak = Math.max(peak, Math.abs(v));
     expect(peak).toBeGreaterThan(32767 * 0.3); expect(peak).toBeLessThan(32767);
@@ -80,7 +80,7 @@ describe('音声への書き出し', () => {
     expect(end).toBeLessThan(60);
   });
   it('テンポを上げるとその分短くなり、画面用の記録も同じ場所を指す', () => {
-    const b = renderSong(song, { tempo: 1.3, mute: [] }), fast = b.pcm.length / OUT;
+    const b = renderSong(song, { tempo: 1.3, mute: [], chip: 'fc' }), fast = b.pcm.length / OUT;
     expect(sec / fast).toBeCloseTo(1.3, 2);
     for (const t of [0.1, 0.5, 0.9]) expect(Math.abs(regsAt(b.frames, fast * t, 1.3).pos - regsAt(a.frames, sec * t, 1).pos)).toBeLessThan(0.6);
   });

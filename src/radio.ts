@@ -5,7 +5,7 @@ import { saved, save, type Item } from './store';
 import { STYLES, styleById } from './styles';
 import type { Song } from './types';
 
-/** いまの曲の先に用意しておく曲数。1曲約90秒・約8MBなので、途切れにくさとメモリの兼ね合いで決めた */
+/** いまの曲の先に用意しておく曲数。1曲約90秒・約8〜12MBなので、途切れにくさとメモリの兼ね合いで決めた */
 const AHEAD = 4;
 export const songOf = (code: string): Song | null => { const c = parseCode(code); return c ? compose(c.style, c.seed) : null; };
 const item = (s: Song): Item => ({ code: s.code, title: s.title });
@@ -43,14 +43,14 @@ export class Radio {
     this.handlers();
     void this.jump(first);
   }
-  get options(): Options { return { tempo: saved.tempo / 100, mute: [...saved.mute] }; }
+  get options(): Options { return { tempo: saved.tempo / 100, mute: [...saved.mute], chip: saved.chip }; }
 
   // ───────── 操作(ボタンやロック画面から) ─────────
   toggle() { if (this.deck.wanted) this.deck.pause(); else this.play(); }
   play() {
     const d = this.deck;
     if (!d.reel.length) d.hold();
-    else if (d.reel.length === 1 && d.audio.currentTime === 0 && this.ready.length) {
+    else if (d.reel.length === 1 && d.audio.currentTime === 0 && this.ready.length && this.fresh(d.reel[0].track)) {
       // 押すまでに作りためた分もつないでおくと、直後に画面を消しても続く
       d.wanted = true; d.mount([d.reel[0].track, ...this.take()]); this.onstate();
     } else d.play();
@@ -91,7 +91,7 @@ export class Radio {
     if (d.current && keep.length < rest.length) d.mount([d.current.track, ...keep], d.time);
     void this.pump();
   }
-  /** テンポや消音を変えたら、いまの曲を同じ場所から作り直す */
+  /** テンポや消音、音源を変えたら、いまの曲を同じ場所から作り直す */
   async retune() {
     if (this.target) { this.gen++; this.plan = [...this.ready.map((t) => t.song), ...this.plan]; this.ready = []; return this.jump(this.target); }
     const d = this.deck, id = ++this.loads;
@@ -125,7 +125,14 @@ export class Radio {
     for (let i = 0; i < 6 && s.ending === this.last.ending; i++) s = compose(id, seed());
     return (this.last = s);
   }
-  private take() { return this.ready.splice(0); }
+  /** いまの設定で作った音声か */
+  private fresh(t: Track) { return JSON.stringify(t.opt) === JSON.stringify(this.options); }
+  /** 作りためた分を取り出す。設定を変える前に作った分は、曲順だけ残して作り直す */
+  private take() {
+    const all = this.ready.splice(0), k = all.findIndex((t) => !this.fresh(t)), good = k < 0 ? all : all.slice(0, k);
+    this.plan.unshift(...all.slice(good.length).map((t) => t.song));
+    return good;
+  }
   private async pump() {
     if (this.pumping) return;
     this.pumping = true;
@@ -149,9 +156,10 @@ export class Radio {
   }
   /** 作りためた曲へ進む。まだなければ、できるまで待つ */
   private advance() {
-    if (this.ready.length) {
+    const got = this.take();
+    if (got.length) {
       this.loads++; this.loading = false; this.target = null;
-      this.deck.wanted = true; this.deck.mount(this.take()); this.onstate(); void this.pump(); return;
+      this.deck.wanted = true; this.deck.mount(got); this.onstate(); void this.pump(); return;
     }
     if (this.deck.remain < 1) this.deck.hold();
     this.open(this.plan.shift() ?? this.pick());
@@ -169,7 +177,7 @@ export class Radio {
   private sleepNow() {
     const d = this.deck, i = d.position + 1;
     this.sleepAt = 0; d.pause();
-    if (i < d.reel.length) d.seek(i); else if (this.ready.length) d.mount(this.take());
+    if (i < d.reel.length) d.seek(i); else { const got = this.take(); if (got.length) d.mount(got); }
     void this.pump();
   }
 

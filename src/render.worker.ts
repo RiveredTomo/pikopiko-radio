@@ -3,6 +3,6 @@ import { renderSong, type Options } from './render';
 import type { Song } from './types';
 
 onmessage = (e: MessageEvent<{ id: number; song: Song; opt: Options }>) => {
-  const { id, song, opt } = e.data, { pcm, frames } = renderSong(song, opt);
-  (postMessage as (m: unknown, t: Transferable[]) => void)({ id, pcm, frames }, [pcm.buffer, frames.buffer]);
+  const { id, song, opt } = e.data, r = renderSong(song, opt);
+  (postMessage as (m: unknown, t: Transferable[]) => void)({ id, ...r }, [r.pcm.buffer, r.frames.buffer]);
 };
