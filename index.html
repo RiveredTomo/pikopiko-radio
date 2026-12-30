@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ピコピコラジオ</title>
+<meta name="claude:search" content="8-bit chiptune radio that composes and plays endless Famicom/NES-style background music in the browser. Pick a mood such as pop, city pop, bossa nova, waltz, baroque or jazz, change tempo and volume, mute channels, and replay any song by its number. A pixel-art landscape is drawn from the notes. ファミコン風BGM自動作曲プレーヤー、チップチューン生成器。">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <h1>ピコピコラジオ</h1>
+  <canvas id="scene" role="img" aria-label="再生中の曲の音符で描いたドット絵の風景"></canvas>
+</header>
+<div id="form" aria-hidden="true"></div>
+<main>
+  <section id="now" aria-label="再生">
+    <div class="transport">
+      <button id="prev" aria-label="前の曲"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM12 3h2v10h-2v-1h-2v-1H8v-1H6V9H5V7h1V6h2V5h2V4h2z"/></svg></button>
+      <button id="play" aria-label="再生"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2h2v1h2v1h2v1h2v2h1v2h-1v2h-2v1H8v1H6v1H4z"/><path class="i-pause" d="M3 3h4v10H3zM9 3h4v10H9z"/></svg></button>
+      <button id="next" aria-label="次の曲"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3h2v10h-2zM2 3h2v1h2v1h2v1h2v1h1v2h-1v1H8v1H6v1H4v1H2z"/></svg></button>
+    </div>
+    <div class="song">
+      <h2 id="title" aria-live="polite"></h2>
+      <p id="meta"></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-style">
+    <h3 id="h-style">曲調</h3>
+    <div id="styles" role="group" aria-labelledby="h-style"></div>
+  </section>
+
+  <section aria-labelledby="h-ch">
+    <h3 id="h-ch">チャンネル<small>押すと消音</small></h3>
+    <div id="channels"></div>
+  </section>
+
+  <section id="settings">
+    <div>
+      <label for="volume">音量<output id="volume-o" for="volume"></output></label>
+      <input id="volume" type="range" min="0" max="100" step="5">
+      <label for="tempo">テンポ<output id="tempo-o" for="tempo"></output></label>
+      <input id="tempo" type="range" min="70" max="130" step="5">
+    </div>
+    <form id="codeform">
+      <label for="code">曲番号</label>
+      <div class="row">
+        <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" aria-describedby="code-note">
+        <button type="submit">呼び出す</button>
+        <button type="button" id="copy">コピー</button>
+      </div>
+      <p id="code-note" role="status"></p>
+    </form>
+    <div>
+      <h3 id="h-hist">さっきの曲</h3>
+      <ol id="history" aria-labelledby="h-hist"></ol>
+    </div>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
