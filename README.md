@@ -1,28 +1,54 @@
 # ピコピコラジオ
 
-ファミコン風の8-bit BGMを自動で作曲し、流し続けるWebアプリ。
+ファミコン風の8-bit BGMを自動で作曲し、流し続けるミュージックプレイヤーです。ブラウザで動き、iPhoneのホーム画面に追加するとアプリとして使えます。
 
-```
-npm install
-npm run dev      # 開発
-npm test         # テスト
-npm run build    # dist/index.html に1ファイルで出力
-npm run render -- cafe-00001 rain   # WAVを out/ に書き出して確認
-```
+**開く: https://riveredtomo.github.io/pikopiko-radio/**
+
+## 使い方
+
+- 再生を押すと、曲が自動で作られて流れ続けます。曲調は9種類から選べます。
+- ハートで曲をお気に入りに入れ、「これだけ流す」でお気に入りだけを流せます。
+- スリープタイマーは、時間が来たあと、その曲の終わりで止まります。
+- 曲番号(例 `cafe-00001`)を入れると、いつでも同じ曲が鳴ります。
+- ロック画面やイヤホンのボタンで、再生・停止・曲送りができます。
+
+### iPhoneに入れる
+
+1. Safariで上のページを開きます。
+2. 共有ボタンから「ホーム画面に追加」を選びます。
+3. ホーム画面のアイコンから開きます。2回目からは通信なしでも開けます。
+
+お気に入りと設定は端末の中にだけ保存します。Safariとホーム画面のアプリでは保存先が別なので、お気に入りは追加した後に登録してください。
+
+## 仕組み
+
+曲は乱数と音楽の規則で作曲し、ファミコンの音源(2A03)を模した計算で1曲ずつ音声データにしてから、標準の `audio` 要素で鳴らします。画面を消すと止まりやすい Web Audio は使いません。約5曲を1本につないで流し、次の組へは曲の終わりの無音の間に切り替えます。
 
 | ファイル | 役割 |
-|---|---|
-| `src/styles.ts` | 曲調の定義(コード進行・リズム・伴奏型・配色・曲名)。**曲調を増やすときはここ** |
-| `src/composer.ts` | 自動作曲。曲調とシード値から曲データを作る |
-| `src/endings.ts` | 曲の終わり方(12種類)。曲調ごとの候補は `styles.ts` の `ends` |
-| `src/arrange.ts` `src/theory.ts` | 伴奏・ベースの組み立て / 和音と音階 |
-| `src/instruments.ts` | 音色とドラム(1/60秒ごとの音量・デューティ比・音程) |
-| `src/apu.ts` | 音源(2A03)の再現 |
-| `src/player.ts` | 1/60秒ごとに曲データを読んで音源を動かす |
-| `src/worklet.ts` `src/engine.ts` | ブラウザの音声出力 |
-| `src/scene.ts` | 曲データを風景として描く |
+| --- | --- |
+| `src/styles.ts` `src/theory.ts` | 曲調の定義、和音と音階 |
+| `src/composer.ts` `src/arrange.ts` `src/endings.ts` | 作曲、伴奏づけ、曲の終わり方 |
+| `src/apu.ts` `src/instruments.ts` `src/player.ts` | 音源の再現、音色、演奏ドライバ |
+| `src/render.ts` `src/render.worker.ts` | 曲を音声データにする |
+| `src/deck.ts` | 音声をつないで途切れなく再生する |
+| `src/radio.ts` | 曲順、作りため、スリープ、ロック画面の操作 |
+| `src/store.ts` | 設定・お気に入りの保存 |
+| `src/scene.ts` `src/main.ts` | ドット絵の風景、画面 |
+| `src/sw.js` | 通信なしで開くための保存 |
 
-`styles.ts` や `composer.ts` を変えると、同じ曲番号でも別の曲になる。
-文言や曲名に新しい漢字を足したら `tools/font.sh` でフォントを作り直す。
+`src/styles.ts` や `src/composer.ts` を変えると、同じ曲番号でも別の曲になります。お気に入りの曲も変わるので注意してください。
 
-フォント: DotGothic16 (SIL Open Font License、`src/assets/DotGothic16-OFL.txt`)
+## 開発
+
+```bash
+npm install
+npm run dev                       # 開発用に開く
+npm test                          # テスト
+npm run render -- cafe-00001      # 曲をWAVに書き出す(out/)
+npm run images                    # アイコンとロック画面の絵を描き直す
+npm run deploy                    # GitHub Pagesに公開する
+```
+
+画面の文言に新しい漢字を足したら、`tools/font.sh` でフォントを作り直してください。
+
+フォント: DotGothic16 (SIL Open Font License、`public/DotGothic16-OFL.txt`)

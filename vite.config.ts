@@ -1,35 +1,24 @@
-import { buildSync } from 'esbuild';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
-const bundleWorklet = () => buildSync({ entryPoints: ['src/worklet.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8' }).outputFiles[0].text;
-
-/** 音声スレッド用のコードを文字列として読み込めるようにする */
-const worklet = (): Plugin => ({
-  name: 'worklet',
-  resolveId: (id) => (id === 'virtual:worklet' ? '\0worklet' : null),
-  load: (id) => (id === '\0worklet' ? `export default ${JSON.stringify(bundleWorklet())}` : null),
-  generateBundle() { this.emitFile({ type: 'asset', fileName: 'worklet.js', source: bundleWorklet() }); },
-});
-/** JSとCSSをindex.htmlに埋め込み、1ファイルで開けるようにする */
-const single = (): Plugin => ({
-  name: 'single-file', enforce: 'post',
+/** 電波のない場所でも開けるように、全ファイルを端末に保存しておく仕組み(sw.js)を作る */
+const offline = (): Plugin => ({
+  name: 'offline', enforce: 'post', apply: 'build',
   generateBundle(_o, bundle) {
-    const html = bundle['index.html'];
-    if (html?.type !== 'asset') return;
-    let s = String(html.source);
-    for (const [name, f] of Object.entries(bundle)) {
-      if (f.type === 'chunk') {
-        s = s.replace(new RegExp(`<script[^>]*src="[^"]*${name}"[^>]*></script>`), '')
-          .replace('</body>', () => `<script type="module">\n${f.code.replace(/<\/script/g, '<\\/script')}</script>\n</body>`);
-      } else if (name.endsWith('.css')) s = s.replace(new RegExp(`<link[^>]*href="[^"]*${name}"[^>]*>`), () => `<style>\n${f.source}</style>`);
-      else continue;
-      delete bundle[name];
-    }
-    html.source = s;
+    const pub = readdirSync('public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith('.'))
+      .map((f) => `${f.parentPath}/${f.name}`.replace(/^public\//, ''));
+    const h = createHash('sha256');
+    for (const [name, f] of Object.entries(bundle)) h.update(name).update(f.type === 'chunk' ? f.code : f.source);
+    for (const f of pub) h.update(f).update(readFileSync(`public/${f}`));
+    const files = ['./', ...Object.keys(bundle).filter((f) => f !== 'index.html'), ...pub];
+    const source = readFileSync('src/sw.js', 'utf8').replace('__VERSION__', h.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(files));
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source });
   },
 });
 export default defineConfig({
   base: './',
-  plugins: [worklet(), single()],
-  build: { minify: false, cssMinify: false, assetsInlineLimit: 1_000_000, modulePreload: false, target: 'es2022' },
+  plugins: [offline()],
+  worker: { format: 'es' },
+  build: { target: 'es2022', modulePreload: false },
 });

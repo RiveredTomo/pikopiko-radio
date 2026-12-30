@@ -1,0 +1,17 @@
+{
+  "name": "ピコピコラジオ",
+  "short_name": "ピコピコ",
+  "description": "ファミコン風の8-bit BGMを自動で作曲し、流し続けるミュージックプレイヤー",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#181020",
+  "theme_color": "#3cbcfc",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

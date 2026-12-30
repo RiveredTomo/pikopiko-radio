@@ -1,6 +1,6 @@
 {
   "name": "pikopiko-radio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,11 +8,12 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "render": "tsx tools/render.ts"
+    "render": "tsx tools/render.ts",
+    "images": "tsx tools/images.ts",
+    "deploy": "sh tools/deploy.sh"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

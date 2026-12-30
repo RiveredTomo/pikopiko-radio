@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Apu, hz, pulsePeriod, triPeriod } from '../src/apu';
 import { compose } from '../src/composer';
 import { Player } from '../src/player';
+import { FS as OUT, regsAt, renderSong, wavHeader } from '../src/render';
 
 const FS = 48000;
 /** 1周波数の強さ(Goertzel) */
@@ -48,35 +49,44 @@ describe('音源', () => {
   });
 });
 describe('演奏ドライバ', () => {
-  it('曲の終わりで次の曲へ続き、音が割れない', () => {
-    const p = new Player(FS), a = compose('waltz', 1), b = compose('dance', 2);
-    const got: string[] = []; p.onsong = (c) => { got.push(c); if (got.length === 1) p.queue(b); };
-    p.tempo = 1.3; p.load(a);
-    const out = new Float32Array(4800); let peak = 0, t = 0;
-    while (got.length < 2 && t < 200) { p.process(out); t += 0.1; for (const v of out) peak = Math.max(peak, Math.abs(v)); }
-    expect(got).toEqual([a.code, b.code]);
-    expect(peak).toBeGreaterThan(0.2); expect(peak).toBeLessThan(1);
-  });
-  it('手動の切り替えは0.3秒以内', () => {
-    const p = new Player(FS), got: string[] = []; p.onsong = (c) => got.push(c);
-    p.load(compose('rain', 1)); p.process(new Float32Array(FS)); p.load(compose('jazz', 1));
-    p.process(new Float32Array(FS * 0.3));
-    expect(got.length).toBe(2);
-  });
+  /** 指定の秒数か、曲が終わるまで鳴らす */
+  const play = (p: Player, sec = Infinity) => { let n = 0; while (n < sec * FS && !p.ended) { p.next(); n++; } return n / FS; };
   it('フェードアウトは少しずつ小さくなり、最後は無音', () => {
     let song = compose('drive', 0);
     for (let i = 1; !song.fade; i++) song = compose('drive', i);
-    const p = new Player(FS), [a, b] = song.fade!, vol: number[][] = [[], [], [], []];
-    p.tempo = 8; p.onframe = (r) => { if (r.pos >= a) vol[Math.min(3, Math.floor(((r.pos - a) / (b - a)) * 3))].push(r.p1[1]); };
-    let n = 0; p.onsong = () => n++;
-    p.load(song); while (n < 2) p.process(new Float32Array(4800));
+    const p = new Player(FS, song, 8), [a, b] = song.fade!, vol: number[][] = [[], [], [], []];
+    p.onframe = (r) => { if (r.pos >= a) vol[Math.min(3, Math.floor(((r.pos - a) / (b - a)) * 3))].push(r.p1[1]); };
+    play(p);
     const max = vol.map((x) => Math.max(0, ...x));
     expect(max[0]).toBeGreaterThan(max[1]); expect(max[1]).toBeGreaterThan(max[2]); expect(max[3]).toBe(0);
   });
   it('ミュートしたチャンネルは鳴らない', () => {
-    const p = new Player(FS); p.mute = [true, true, true, true];
+    const p = new Player(FS, compose('morning', 5), 1, [true, true, true, true]);
     let max = 0; p.onframe = (r) => { max = Math.max(max, r.p1[1], r.p2[1], r.tri[1], r.noise[1]); };
-    p.load(compose('morning', 5)); p.process(new Float32Array(FS * 8));
+    play(p, 8);
     expect(max).toBe(0);
+  });
+});
+describe('音声への書き出し', () => {
+  const song = compose('waltz', 1), a = renderSong(song, { tempo: 1, mute: [] }), sec = a.pcm.length / OUT;
+  it('曲の最後まで入り、音が割れず、前後は無音でつながる', () => {
+    let peak = 0; for (const v of a.pcm) peak = Math.max(peak, Math.abs(v));
+    expect(peak).toBeGreaterThan(32767 * 0.3); expect(peak).toBeLessThan(32767);
+    expect(regsAt(a.frames, sec, 1).pos).toBeGreaterThan(song.rows - 1);
+    expect(Math.abs(a.pcm[0])).toBeLessThan(40);
+    // 次の曲へ早めに切り替えても音が欠けないよう、最後の1秒弱は無音
+    const tail = a.pcm.subarray(a.pcm.length - Math.round(OUT * 0.9));
+    let end = 0; for (const v of tail) end = Math.max(end, Math.abs(v));
+    expect(end).toBeLessThan(60);
+  });
+  it('テンポを上げるとその分短くなり、画面用の記録も同じ場所を指す', () => {
+    const b = renderSong(song, { tempo: 1.3, mute: [] }), fast = b.pcm.length / OUT;
+    expect(sec / fast).toBeCloseTo(1.3, 2);
+    for (const t of [0.1, 0.5, 0.9]) expect(Math.abs(regsAt(b.frames, fast * t, 1.3).pos - regsAt(a.frames, sec * t, 1).pos)).toBeLessThan(0.6);
+  });
+  it('WAVのヘッダーが正しい', () => {
+    const v = new DataView(wavHeader(1000)), text = (i: number) => String.fromCharCode(...[0, 1, 2, 3].map((k) => v.getUint8(i + k)));
+    expect([text(0), text(8), text(12), text(36)]).toEqual(['RIFF', 'WAVE', 'fmt ', 'data']);
+    expect([v.getUint32(4, true), v.getUint16(22, true), v.getUint32(24, true), v.getUint32(28, true), v.getUint16(34, true), v.getUint32(40, true)]).toEqual([1036, 1, OUT, OUT * 2, 16, 1000]);
   });
 });

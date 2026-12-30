@@ -34,45 +34,29 @@ class Voice {
   }
 }
 
-/** 1/60秒ごとに曲データを読み、音源のレジスタを書き換える演奏ドライバ。 */
+/** 1/60秒ごとに曲データを読み、音源のレジスタを書き換える演奏ドライバ。1曲を最後まで鳴らす。 */
 export class Player {
   readonly apu: Apu;
-  mute = [false, false, false, false];
-  tempo = 1;
-  onsong: (code: string) => void = () => {};
+  /** 最後まで鳴り終わったか */ ended = false;
   onframe: (r: Regs) => void = () => {};
 
-  private song: Song | null = null;
-  private queued: Song | null = null;
   private row = -1; private acc = 0; private rowLen = 1;
   private left = 0;
-  private fade = 0;
   private v1 = new Voice(); private v2 = new Voice(); private vt = new Voice();
   private drum: Drum | null = null; private drumF = 0; private drumV = 0; private di = 0;
   private kick = -1;
 
-  constructor(private fs: number) { this.apu = new Apu(fs); }
-
-  /** すぐに切り替える(鳴っている曲は短くフェードアウト) */
-  load(s: Song) {
-    if (this.song) { this.queued = s; this.fade = 1; } else this.begin(s);
-  }
-  /** いまの曲が終わったら続けて再生 */
-  queue(s: Song) { if (!this.fade) this.queued = s; }
-
-  private begin(s: Song) {
-    this.song = s; this.queued = null; this.fade = 0;
-    this.row = -1; this.acc = 0; this.rowLen = 1;
-    for (const v of [this.v1, this.v2, this.vt]) v.reset();
-    this.di = 0; this.drum = null; this.kick = -1;
-    this.onsong(s.code);
+  constructor(private fs: number, private song: Song, private tempo = 1, private mute = [false, false, false, false]) {
+    this.apu = new Apu(fs);
+    // 起動直後の音源はわずかに直流がずれていて「プツッ」と鳴るので、落ち着くまで空回しする
+    for (let i = 0; i < fs * 0.3; i++) this.apu.next();
     this.nextRow();
   }
 
   private nextRow() {
-    const s = this.song!;
+    const s = this.song;
     this.row++;
-    if (this.row >= s.rows) { this.begin(this.queued ?? s); return; }
+    if (this.row >= s.rows) { this.ended = true; return; }
     this.rowLen = s.groove[this.row % s.groove.length];
     if (s.rit && this.row >= s.rit[0] && this.row < s.rit[1]) this.rowLen *= 1 + ((s.rit[2] - 1) * (this.row - s.rit[0])) / (s.rit[1] - s.rit[0]);
     while (this.di < s.noise.length && s.noise[this.di].r <= this.row) {
@@ -89,11 +73,10 @@ export class Player {
   }
 
   private tick() {
-    const s = this.song;
-    if (!s) return;
     this.acc += 1;
     if (this.acc >= this.rowLen) { this.acc -= this.rowLen; this.nextRow(); }
-    const song = this.song!, pos = this.row + this.acc / this.rowLen;
+    if (this.ended) return;
+    const { song } = this, pos = this.row + this.acc / this.rowLen;
     const { apu } = this;
 
     // フェードアウトは実機と同じく、4ビットの音量を段階的に下げて行う
@@ -132,18 +115,10 @@ export class Player {
     });
   }
 
-  process(out: Float32Array) {
-    const fadeStep = 1 / (this.fs * 0.25);
-    for (let i = 0; i < out.length; i++) {
-      if (this.left <= 0) { this.tick(); this.left += this.fs / FRAME_HZ / this.tempo; }
-      this.left--;
-      let y = this.apu.next() * 1.5;
-      if (this.fade > 0) {
-        y *= this.fade;
-        this.fade -= fadeStep;
-        if (this.fade <= 0) { this.fade = 0; if (this.queued) this.begin(this.queued); }
-      }
-      out[i] = y;
-    }
+  /** 1サンプル分。曲が終わったら ended が true になる */
+  next(): number {
+    if (this.left <= 0) { this.tick(); this.left += this.fs / FRAME_HZ / this.tempo; }
+    this.left--;
+    return this.apu.next();
   }
 }

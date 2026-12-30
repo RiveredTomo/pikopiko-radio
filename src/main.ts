@@ -1,73 +1,21 @@
-import { compose, makeCode, parseCode, SEEDS } from './composer';
-import { Engine } from './engine';
+import { compose, makeCode, SEEDS } from './composer';
+import { Radio, songOf } from './radio';
 import { drawScope, Scene } from './scene';
+import { saved, save, type Item } from './store';
 import { STYLES, styleById } from './styles';
-import type { Regs, Song } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const genre = (code: string) => styleById(code.split('-')[0])!.genre;
 
-// ───────── 設定(このブラウザにだけ残す) ─────────
-const KEY = 'pikopiko-radio';
-const saved = { style: 'auto', volume: 70, tempo: 100, mute: [false, false, false, false] };
-try {
-  const o = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-  if (o.style === 'auto' || styleById(o.style)) saved.style = o.style;
-  if (o.volume >= 0 && o.volume <= 100) saved.volume = +o.volume;
-  if (o.tempo >= 70 && o.tempo <= 130) saved.tempo = +o.tempo;
-  if (Array.isArray(o.mute)) saved.mute = [0, 1, 2, 3].map((i) => !!o.mute[i]);
-} catch { /* 保存できない環境では初期値で動く */ }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* 同上 */ } };
+const anyStyle = () => (styleById(saved.mode) ? saved.mode : STYLES[Math.floor(Math.random() * STYLES.length)].id);
+const favStart = saved.mode === 'fav' ? saved.favs[Math.floor(Math.random() * saved.favs.length)] : undefined;
+const radio = new Radio(songOf(location.hash.slice(1)) ?? (favStart && songOf(favStart.code)) ?? compose(anyStyle(), Math.floor(Math.random() * SEEDS)));
+const { deck } = radio;
 
-// ───────── 曲の順番 ─────────
-const engine = new Engine();
-const known = new Map<string, Song>();
-let current: Song, upcoming: Song | null = null;
-const past: Song[] = [];
-let regs: Regs | null = null, regsAt = 0;
-
-function songOf(code: string): Song | null {
-  const c = parseCode(code);
-  return c ? known.get(code) ?? compose(c.style, c.seed) : null;
-}
-function fresh(after?: string): Song {
-  const ids = STYLES.map((s) => s.id).filter((s) => s !== after);
-  const id = saved.style === 'auto' ? ids[Math.floor(Math.random() * ids.length)] : saved.style;
-  let s = compose(id, Math.floor(Math.random() * SEEDS));
-  // 同じ終わり方が2曲続かないようにする
-  for (let i = 0; i < 6 && s.ending === current?.ending; i++) s = compose(id, Math.floor(Math.random() * SEEDS));
-  return s;
-}
-/** 次に流す曲を先に作って演奏側へ渡しておく。画面が裏に回っていても途切れない */
-function prepare() {
-  upcoming = fresh(current.style);
-  known.set(upcoming.code, upcoming);
-  engine.post({ t: 'queue', song: upcoming });
-}
-function show(s: Song, remember = true) {
-  if (current && remember && current.code !== s.code) { past.push(current); if (past.length > 30) past.shift(); }
-  current = s; regs = null;
-  known.clear(); known.set(s.code, s);
-  render();
-}
-function switchTo(s: Song, remember = true) {
-  show(s, remember);
-  engine.post({ t: 'load', song: s });
-  if (!engine.playing) void toggle(true);
-}
-engine.onmessage = (m) => {
-  if (m.t === 'regs') { regs = m.r; regsAt = performance.now(); return; }
-  if (m.code !== current.code) {
-    if (upcoming?.code !== m.code) return; // 切り替え途中の古い知らせ
-    show(upcoming);
-  }
-  prepare();
-};
-
-// ───────── 画面 ─────────
+// ───────── 画面の組み立て ─────────
 const scene = new Scene($<HTMLCanvasElement>('scene'), () => paint());
 const NAMES = ['矩形波1', '矩形波2', '三角波', 'ノイズ'], PARTS = ['メロディ', '伴奏', 'ベース', 'ドラム'];
 const COLORS = ['#fc7460', '#3cbcfc', '#58d854', '#f8d878'];
-
 $('styles').innerHTML = [{ id: 'auto', name: 'おまかせ', genre: '毎曲かわる', bg: STYLES.slice(0, 5).map((s) => s.pal.sky[2]), dot: '#fcfcfc', g: '#181020' },
   ...STYLES.map((s) => ({ id: s.id, name: s.name, genre: s.genre, bg: s.pal.sky, dot: s.pal.lead, g: s.pal.ground }))]
   .map((s) => {
@@ -78,119 +26,141 @@ $('channels').innerHTML = NAMES.map((n, i) => `<button data-ch="${i}" aria-press
 const styleBtns = [...document.querySelectorAll<HTMLButtonElement>('#styles button')];
 const chBtns = [...document.querySelectorAll<HTMLButtonElement>('#channels button')];
 const scopes = chBtns.map((b) => b.querySelector('canvas')!);
-
 const LABEL: Record<string, string> = { I: 'イントロ', O: '終わり' };
-function render() {
-  const st = styleById(current.style)!, root = document.documentElement.style;
-  root.setProperty('--ground', st.pal.ground); root.setProperty('--edge', st.pal.edge);
-  $('title').textContent = current.title;
-  $('meta').textContent = `${st.genre} ／ ${current.keyName} ／ ${current.bpm} BPM`;
-  $<HTMLInputElement>('code').value = current.code;
-  note('この番号を入れると、いつでも同じ曲が鳴ります。');
-  $('form').innerHTML = current.sections.map((s) => `<i style="flex:${s.bars}" title="${LABEL[s.key] ?? s.key}"><b style="width:0"></b></i>`).join('');
-  $<HTMLButtonElement>('prev').disabled = !past.length;
-  $('history').innerHTML = past.length
-    ? past.slice(-5).reverse().map((s) => `<li><button data-code="${s.code}">${s.title}（${styleById(s.style)!.genre}）</button></li>`).join('')
-    : '<li class="empty">流れた曲がここに並びます。</li>';
-  scene.load(current, st);
-  try { if (location.hash.slice(1) !== current.code) location.replace(`#${current.code}`); } catch { /* 埋め込み先によっては使えない */ }
-  paint();
-}
-function note(s: string) { $('code-note').textContent = s; }
 
-function controls() {
-  styleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === saved.style)));
+function note(s: string) { $('code-note').textContent = s; }
+/** 曲名は自動生成した決まった語だけだが、保存データから戻すので文字として入れる */
+function list(id: string, a: Item[], empty: string, remove = false) {
+  $(id).replaceChildren(...(a.length ? a : [null]).map((x) => {
+    const li = document.createElement('li');
+    if (!x) { li.textContent = empty; li.className = 'empty'; return li; }
+    const b = document.createElement('button');
+    b.dataset.code = x.code; b.textContent = `${x.title}（${genre(x.code)}）`; li.append(b);
+    if (remove) {
+      const r = document.createElement('button');
+      r.dataset.remove = x.code; r.textContent = '外す'; r.setAttribute('aria-label', `${x.title}をお気に入りから外す`); li.append(r);
+    }
+    return li;
+  }));
+}
+function showSong() {
+  const s = radio.current, st = styleById(s.style)!, root = document.documentElement.style;
+  root.setProperty('--ground', st.pal.ground); root.setProperty('--edge', st.pal.edge);
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = st.pal.sky[0];
+  $('title').textContent = s.title;
+  $<HTMLInputElement>('code').value = s.code;
+  note('この番号を入れると、いつでも同じ曲が鳴ります。');
+  $('form').innerHTML = s.sections.map((x) => `<i style="flex:${x.bars}" title="${LABEL[x.key] ?? x.key}"><b style="width:0"></b></i>`).join('');
+  list('history', saved.past.slice(-6).reverse(), '流れた曲がここに並びます。');
+  scene.load(s, st);
+  try { if (location.hash.slice(1) !== s.code) location.replace(`#${s.code}`); } catch { /* 使えない環境では番号だけ表示する */ }
+  showFavs(); showState(); paint();
+}
+function showFavs() {
+  const on = saved.favs.some((x) => x.code === radio.current.code);
+  $('fav').setAttribute('aria-pressed', String(on));
+  $('fav').setAttribute('aria-label', on ? 'お気に入りから外す' : 'お気に入りに入れる');
+  list('favs', saved.favs.slice().reverse(), 'ハートを押した曲がここに並びます。', true);
+  $<HTMLButtonElement>('favmode').disabled = !saved.favs.length;
+  $('favmode').setAttribute('aria-pressed', String(saved.mode === 'fav'));
+  styleBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === saved.mode)));
+}
+function showState() {
+  const s = radio.current, on = deck.wanted;
+  $('play').classList.toggle('on', on);
+  $('play').setAttribute('aria-label', on ? '一時停止' : '再生');
+  $('meta').textContent = radio.loading && on ? '曲を準備しています…' : `${styleById(s.style)!.genre} ／ ${s.keyName} ／ ${s.bpm} BPM`;
+  showSleep();
+  if (!raf) { landing = performance.now() + 1200; last = 0; raf = requestAnimationFrame(loop); }
+}
+function showControls() {
   chBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(saved.mute[i])));
   scene.mute = saved.mute;
   for (const [id, v, p] of [['volume', saved.volume, saved.volume], ['tempo', saved.tempo, ((saved.tempo - 70) / 60) * 100]] as const) {
     const e = $<HTMLInputElement>(id);
     e.value = String(v); e.style.setProperty('--p', `${p}%`); $(`${id}-o`).textContent = `${v}%`;
   }
-  engine.setVolume((saved.volume / 100) ** 1.6 * 1.4);
-  engine.post({ t: 'tempo', v: saved.tempo / 100 });
-  engine.post({ t: 'mute', v: [...saved.mute] });
+  if (deck.canVolume) deck.audio.volume = (saved.volume / 100) ** 1.6;
+}
+function showSleep() {
+  const left = radio.sleepAt - Date.now();
+  if (!radio.sleepAt) { $<HTMLSelectElement>('sleep').value = 'off'; $('sleep-o').textContent = ''; } else $('sleep-o').textContent = left > 0 ? `あと${Math.ceil(left / 60000)}分` : 'この曲で終わり';
 }
 
-let clock = 0, lastT = 0, raf = 0;
+// ───────── 描画 ─────────
+let clock = 0, last = 0, raf = 0;
 /** 一時停止後、鳥が地面に降りるまで描き続ける時刻 */
 let landing = 0;
 function paint() {
-  if (!current) return;
-  const rows = (60.0988 * saved.tempo) / 100 / (current.groove.reduce((a, b) => a + b, 0) / current.groove.length);
-  let pos = 0;
-  if (regs) {
-    pos = regs.pos - engine.latency * rows;
-    if (engine.playing) pos += Math.min(0.12, (performance.now() - regsAt) / 1000) * rows;
-  }
-  pos = Math.max(0, pos);
-  scene.draw(pos, clock, engine.playing, regs);
-  scopes.forEach((c, i) => drawScope(c, i, engine.playing ? regs : null, COLORS[i]));
-  current.sections.forEach((s, i) => {
+  const s = radio.current, regs = deck.current?.track.song.code === s.code ? deck.regs : null, pos = regs?.pos ?? 0;
+  scene.draw(pos, clock, deck.playing, regs);
+  scopes.forEach((c, i) => drawScope(c, i, deck.playing ? regs : null, COLORS[i]));
+  s.sections.forEach((x, i) => {
     const b = $('form').children[i]?.firstElementChild as HTMLElement | null;
-    if (b) b.style.width = `${Math.max(0, Math.min(1, (pos - s.r) / (s.bars * current.bar))) * 100}%`;
+    if (b) b.style.width = `${Math.max(0, Math.min(1, (pos - x.r) / (x.bars * s.bar))) * 100}%`;
   });
 }
 function loop(t: number) {
-  clock += Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+  clock += Math.min(0.1, (t - (last || t)) / 1000); last = t;
   paint();
-  raf = engine.playing || t < landing ? requestAnimationFrame(loop) : 0;
+  raf = deck.wanted || t < landing ? requestAnimationFrame(loop) : 0;
 }
 
-let sent = false;
-async function toggle(on = !engine.playing) {
-  $('play').classList.toggle('on', on);
-  $('play').setAttribute('aria-label', on ? '一時停止' : '再生');
-  if (!on) { engine.pause(); landing = performance.now() + 1200; if (!raf) raf = requestAnimationFrame(loop); return; }
-  if (!sent) { sent = true; engine.post({ t: 'load', song: current }); }
-  const p = engine.play();
-  lastT = 0; if (!raf) raf = requestAnimationFrame(loop);
-  try { await p; } catch { note('音を出せませんでした。もう一度再生を押してください。'); void toggle(false); }
-}
-const skip = () => { sent = true; switchTo(upcoming ?? fresh(current.style)); };
-const back = () => { const s = past.pop(); if (s) { sent = true; switchTo(s, false); } };
-
-$('play').onclick = () => void toggle();
-$('next').onclick = skip;
-$('prev').onclick = back;
-$('styles').onclick = (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
-  if (!b) return;
-  saved.style = b.dataset.style!; save(); controls();
-  sent = true; switchTo(fresh(current.style));
+// ───────── 操作 ─────────
+const button = (e: Event) => (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+$('play').onclick = () => radio.toggle();
+$('next').onclick = () => radio.next();
+$('prev').onclick = () => radio.prev();
+$('styles').onclick = (e) => { const b = button(e); if (b) { radio.setMode(b.dataset.style!); showFavs(); } };
+$('favmode').onclick = () => { radio.setMode(saved.mode === 'fav' ? 'auto' : 'fav'); showFavs(); };
+$('fav').onclick = () => {
+  const { code, title } = radio.current, i = saved.favs.findIndex((x) => x.code === code);
+  if (i >= 0) saved.favs.splice(i, 1); else saved.favs.push({ code, title });
+  radio.favsChanged(); showFavs();
 };
+$('favs').onclick = $('history').onclick = (e) => {
+  const b = button(e), rm = b?.dataset.remove, s = b?.dataset.code && songOf(b.dataset.code);
+  if (rm) { saved.favs = saved.favs.filter((x) => x.code !== rm); radio.favsChanged(); showFavs(); } else if (s) radio.open(s);
+};
+let retune = 0;
+const later = () => { clearTimeout(retune); retune = window.setTimeout(() => void radio.retune(), 250); };
 $('channels').onclick = (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+  const b = button(e);
   if (!b) return;
-  const i = +b.dataset.ch!; saved.mute[i] = !saved.mute[i]; save(); controls(); paint();
+  const i = +b.dataset.ch!; saved.mute[i] = !saved.mute[i]; save(); showControls(); paint(); later();
 };
-for (const id of ['volume', 'tempo'] as const) $<HTMLInputElement>(id).oninput = (e) => { saved[id] = +(e.target as HTMLInputElement).value; save(); controls(); };
-$('history').onclick = (e) => {
-  const c = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.code, s = c && past.find((x) => x.code === c);
-  if (s) { sent = true; switchTo(s); }
-};
+$<HTMLInputElement>('tempo').oninput = (e) => { saved.tempo = +(e.target as HTMLInputElement).value; save(); showControls(); later(); };
+$<HTMLInputElement>('volume').oninput = (e) => { saved.volume = +(e.target as HTMLInputElement).value; save(); showControls(); };
+$<HTMLSelectElement>('sleep').onchange = (e) => { const v = (e.target as HTMLSelectElement).value; radio.sleepAt = v === 'off' ? 0 : Date.now() + +v * 60000; showSleep(); };
 $('codeform').onsubmit = (e) => {
   e.preventDefault();
-  const code = $<HTMLInputElement>('code').value.trim().toLowerCase(), s = songOf(code);
-  if (!s) { note(`「曲調-5文字」の形で入れてください(例: ${makeCode('cafe', 12345)})。`); return; }
-  sent = true; switchTo(s);
+  const s = songOf($<HTMLInputElement>('code').value);
+  if (s) radio.open(s); else note(`「曲調-5文字」の形で入れてください(例: ${makeCode('cafe', 12345)})。`);
 };
 $('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText(current.code); note('曲番号をコピーしました。'); }
-  catch { const i = $<HTMLInputElement>('code'); i.value = current.code; i.focus(); i.select(); note('自動でコピーできないため、番号を選択しました。'); }
+  try { await navigator.clipboard.writeText(radio.current.code); note('曲番号をコピーしました。'); }
+  catch { const i = $<HTMLInputElement>('code'); i.value = radio.current.code; i.focus(); i.select(); note('自動でコピーできないため、番号を選択しました。'); }
 };
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input,button')) return;
-  if (e.key === ' ') { e.preventDefault(); void toggle(); }
-  if (e.key === 'ArrowRight') skip();
-  if (e.key === 'ArrowLeft') back();
+  if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input,button,select')) return;
+  if (e.key === ' ') { e.preventDefault(); radio.toggle(); }
+  if (e.key === 'ArrowRight') radio.next();
+  if (e.key === 'ArrowLeft') radio.prev();
 });
-addEventListener('hashchange', () => {
-  const s = songOf(location.hash.slice(1));
-  if (s && s.code !== current.code) { sent = true; switchTo(s); }
-});
+addEventListener('hashchange', () => { const s = songOf(location.hash.slice(1)); if (s && s.code !== radio.current.code) radio.open(s); });
+setInterval(showSleep, 15000);
 
-controls();
-show(songOf(location.hash.slice(1)) ?? fresh());
-document.fonts?.ready.then(() => paint());
-// 動作確認用
-Object.assign(window, { pikopiko: { engine, get song() { return current; }, get pos() { return regs?.pos ?? 0; } } });
+radio.onsong = showSong;
+radio.onstate = showState;
+radio.onerror = () => note('音を出せませんでした。もう一度再生を押してください。');
+$('volume-box').hidden = !deck.canVolume;
+
+// iPhoneのSafariで開いたときだけ、アプリとして追加する方法を案内する
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent), app = (navigator as { standalone?: boolean }).standalone || matchMedia('(display-mode: standalone)').matches;
+$('hint').hidden = !iphone || app || saved.hintClosed;
+$('hint-x').onclick = () => { $('hint').hidden = true; saved.hintClosed = true; save(); };
+
+showControls(); showSong();
+void document.fonts?.ready.then(() => paint());
+if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => { /* 通信があれば動く */ });
+Object.assign(window, { radio }); // 動作確認用

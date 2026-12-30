@@ -2,9 +2,17 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ピコピコラジオ</title>
-<meta name="claude:search" content="8-bit chiptune radio that composes and plays endless Famicom/NES-style background music in the browser. Pick a mood such as pop, city pop, bossa nova, waltz, baroque or jazz, change tempo and volume, mute channels, and replay any song by its number. A pixel-art landscape is drawn from the notes. ファミコン風BGM自動作曲プレーヤー、チップチューン生成器。">
+<meta name="description" content="ファミコン風の8-bit BGMを自動で作曲し、流し続けるミュージックプレイヤー">
+<meta name="theme-color" content="#3cbcfc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ピコピコ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -14,6 +22,8 @@
 </header>
 <div id="form" aria-hidden="true"></div>
 <main>
+  <p id="hint" hidden><span>共有ボタンから「ホーム画面に追加」を選ぶと、アプリとして使えます。お気に入りは追加した後に登録してください。</span><button id="hint-x" type="button">閉じる</button></p>
+
   <section id="now" aria-label="再生">
     <div class="transport">
       <button id="prev" aria-label="前の曲"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM12 3h2v10h-2v-1h-2v-1H8v-1H6V9H5V7h1V6h2V5h2V4h2z"/></svg></button>
@@ -22,8 +32,9 @@
     </div>
     <div class="song">
       <h2 id="title" aria-live="polite"></h2>
-      <p id="meta"></p>
+      <p id="meta" role="status"></p>
     </div>
+    <button id="fav" aria-pressed="false" aria-label="お気に入り"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-line" fill-rule="evenodd" d="M2 3h1V2h4v1h2V2h4v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V4h1zM3 4v4h1v1h1v1h1v1h1v1h2v-1h1v-1h1V9h1V8h1V4h-1V4H9v1H7V4z"/><path class="i-fill" d="M2 3h1V2h4v1h2V2h4v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V4h1z"/></svg></button>
   </section>
 
   <section aria-labelledby="h-style">
@@ -31,31 +42,45 @@
     <div id="styles" role="group" aria-labelledby="h-style"></div>
   </section>
 
+  <section class="cols">
+    <div>
+      <h3 id="h-fav">お気に入り<button id="favmode" type="button" aria-pressed="false">これだけ流す</button></h3>
+      <ol id="favs" aria-labelledby="h-fav"></ol>
+    </div>
+    <div>
+      <label for="sleep">スリープタイマー<output id="sleep-o" for="sleep"></output></label>
+      <select id="sleep">
+        <option value="off">オフ</option><option value="0">この曲が終わったら止める</option>
+        <option value="15">15分</option><option value="30">30分</option><option value="60">1時間</option><option value="120">2時間</option>
+      </select>
+      <label for="tempo">テンポ<output id="tempo-o" for="tempo"></output></label>
+      <input id="tempo" type="range" min="70" max="130" step="5">
+      <div id="volume-box">
+        <label for="volume">音量<output id="volume-o" for="volume"></output></label>
+        <input id="volume" type="range" min="0" max="100" step="5">
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="h-ch">
     <h3 id="h-ch">チャンネル<small>押すと消音</small></h3>
     <div id="channels"></div>
   </section>
 
-  <section id="settings">
+  <section class="cols">
     <div>
-      <label for="volume">音量<output id="volume-o" for="volume"></output></label>
-      <input id="volume" type="range" min="0" max="100" step="5">
-      <label for="tempo">テンポ<output id="tempo-o" for="tempo"></output></label>
-      <input id="tempo" type="range" min="70" max="130" step="5">
+      <h3 id="h-hist">さっきの曲</h3>
+      <ol id="history" aria-labelledby="h-hist"></ol>
     </div>
     <form id="codeform">
       <label for="code">曲番号</label>
       <div class="row">
-        <input id="code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" aria-describedby="code-note">
+        <input id="code" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="code-note">
         <button type="submit">呼び出す</button>
         <button type="button" id="copy">コピー</button>
       </div>
       <p id="code-note" role="status"></p>
     </form>
-    <div>
-      <h3 id="h-hist">さっきの曲</h3>
-      <ol id="history" aria-labelledby="h-hist"></ol>
-    </div>
   </section>
 </main>
 <script type="module" src="/src/main.ts"></script>

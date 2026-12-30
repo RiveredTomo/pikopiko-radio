@@ -24,12 +24,12 @@ const PLANTS: Record<string, string[]> = {
   stone: ['.www.', 'wwwww', 'wwaww'],
 };
 const SPRITE: Record<string, string> = { k: 'bush', K: 'grass', s: 'flower', g: 'grass', c: 'flower', h: 'grass', o: 'reed', q: 'grass', r: 'shroom', w: 'shroom', t: 'stone', T: 'stone', C: 'tree', d: '' };
-const BIRD = [
+export const BIRD = [
   ['...oooo....', '..owwwwo...', '.oowwkwoo..', 'owwwwwwyyo.', 'owgggwwoo..', '.ogggwwo...', '..oooooo...', '...o.o.....'],
   ['...oooo....', 'oo.owwwwo..', 'oggowkwoo..', '.ogggwwyyo.', '.owggwwoo..', '..owwwwo...', '...ooooo...', '...o.o.....'],
 ];
 /** 伴奏を追う小鳥。m=体 n=羽 */
-const CHICK = [
+export const CHICK = [
   ['..oooo...', '.ommmmo..', 'ommmkmo..', 'onnmmmyy.', '.onnmmo..', '..oooo...', '...o.o...'],
   ['.o.ooo...', 'onommmo..', 'onnmkmo..', '.onmmmyy.', '.ommmmo..', '..oooo...', '...o.o...'],
 ];
