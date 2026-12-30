@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { compose, makeCode, parseCode, SEEDS, STYLE_IDS } from '../src/composer';
 import { localScale, parseChord } from '../src/theory';
@@ -18,6 +19,11 @@ describe('曲データ', () => {
   it('曲番号は往復変換できる', () => {
     for (const s of STYLE_IDS) for (const n of [0, 1, 31, 32, 99999, SEEDS - 1]) expect(parseCode(makeCode(s, n))).toEqual({ style: s, seed: n });
     for (const bad of ['', 'morning', 'nothing-00000', 'morning-0000', 'morning-iiiii']) expect(parseCode(bad)).toBeNull();
+  });
+  it('お気に入りの曲が変わらないよう、曲番号と曲の対応を保つ', () => {
+    // 作曲の規則を変えると失敗する。曲が変わってもよいと決めたときだけ npx vitest run -u で更新する
+    const sum = (o: unknown) => createHash('sha256').update(JSON.stringify(o)).digest('hex').slice(0, 12);
+    expect(Object.fromEntries(STYLE_IDS.map((s) => [s, sum([1, 12345, SEEDS - 1].map((n) => compose(s, n)))]))).toMatchSnapshot();
   });
   it('1チャンネルで音が重ならず、曲の範囲に収まる', () => {
     const bad: string[] = [];

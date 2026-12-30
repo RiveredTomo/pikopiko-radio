@@ -25,11 +25,13 @@ export function arpeggio(out: Note[], cs: Chord[], pat: string, from: number, le
     out.push({ r: from + r, l: Math.min(l, len - r), n: tones[+k], v: v + (r % 4 === 0 ? 1 : 0), i });
   }
 }
+/** 根音・5度・オクターブ */
+const fifth = (c: Chord) => { let n = 50; while (mod12(n) !== c.pcs[0]) n++; return [n, n + 7, n + 12]; };
 /** 1チャンネルで和音を出すため、構成音を高速で切り替える */
-export function comping(out: Note[], cs: Chord[], pat: string, from: number, len: number, i: string, v: number) {
+export function comping(out: Note[], cs: Chord[], pat: string, from: number, len: number, i: string, v: number, power = false) {
   for (let b = 0; b < len; b += pat.length)
     for (const s of onsets(pat)) {
-      const r = from + b + s.r, c = chordAt(cs, r), t = voicing(c, 57, Math.min(4, Math.max(3, c.pcs.length)));
+      const r = from + b + s.r, c = chordAt(cs, r), t = power ? fifth(c) : voicing(c, 57, Math.min(4, Math.max(3, c.pcs.length)));
       out.push({ r, l: s.l, n: t[0], a: t.map((x) => x - t[0]), v, i });
     }
 }

@@ -6,7 +6,7 @@
 
 ## 使い方
 
-- 再生を押すと、曲が自動で作られて流れ続けます。曲調は9種類から選べます。
+- 再生を押すと、曲が自動で作られて流れ続けます。曲調は18種類から選べます。
 - ハートで曲をお気に入りに入れ、「これだけ流す」でお気に入りだけを流せます。
 - スリープタイマーは、時間が来たあと、その曲の終わりで止まります。
 - 曲番号(例 `cafe-00001`)を入れると、いつでも同じ曲が鳴ります。
@@ -26,7 +26,7 @@
 
 | ファイル | 役割 |
 | --- | --- |
-| `src/styles.ts` `src/theory.ts` | 曲調の定義、和音と音階 |
+| `src/styles.ts` `src/styles2.ts` `src/scales.ts` `src/theory.ts` | 曲調の定義、音階、和音 |
 | `src/composer.ts` `src/arrange.ts` `src/endings.ts` | 作曲、伴奏づけ、曲の終わり方 |
 | `src/apu.ts` `src/instruments.ts` `src/player.ts` | 音源の再現、音色、演奏ドライバ |
 | `src/render.ts` `src/render.worker.ts` | 曲を音声データにする |

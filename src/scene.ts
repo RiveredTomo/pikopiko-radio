@@ -22,8 +22,10 @@ const PLANTS: Record<string, string[]> = {
   shroom: ['.ppp.', 'pwppp', '..w..', '..w..'],
   tree: ['...aaaaa...', '..aabaaaa..', '.aaaaaabaa.', 'aabaaaaaaaa', 'aaaaaabaaba', '.aaabaaaaa.', '..aaaaaaa..', '.....w.....', '.....w.....', '.....w.....', '....www....'],
   stone: ['.www.', 'wwwww', 'wwaww'],
+  cactus: ['..e..', '..e.p', 'e.e.e', 'e.efe', 'eeeee', '..ef.', '..ee.', '..e..', '..ee.'],
+  palm: ['.eee..eee.', 'eefeeeefee', 'e..eeee..e', 'e..eww.e.e', '...e.w....', '.....w....', '....ww....', '....w.....', '....w.....', '...ww.....', '...ww.....'],
 };
-const SPRITE: Record<string, string> = { k: 'bush', K: 'grass', s: 'flower', g: 'grass', c: 'flower', h: 'grass', o: 'reed', q: 'grass', r: 'shroom', w: 'shroom', t: 'stone', T: 'stone', C: 'tree', d: '' };
+const SPRITE: Record<string, string> = { k: 'bush', K: 'grass', s: 'flower', g: 'grass', c: 'flower', h: 'grass', o: 'reed', q: 'grass', r: 'shroom', w: 'shroom', t: 'stone', T: 'stone', C: 'tree', d: '', D: 'bush', b: 'flower', j: 'flower', u: 'shroom' };
 export const BIRD = [
   ['...oooo....', '..owwwwo...', '.oowwkwoo..', 'owwwwwwyyo.', 'owgggwwoo..', '.ogggwwo...', '..oooooo...', '...o.o.....'],
   ['...oooo....', 'oo.owwwwo..', 'oggowkwoo..', '.ogggwwyyo.', '.owggwwoo..', '..owwwwo...', '...ooooo...', '...o.o.....'],
@@ -55,7 +57,7 @@ export class Scene {
   load(song: Song, st: Style) {
     this.song = song; this.st = st; this.birdY = this.chickY = -1;
     const p = st.pal, body = p.chick ?? '#fcd848';
-    this.c = { a: p.edge, b: mix(p.edge, '#ffffff', 0.45), p: p.plant, w: '#fcfcfc', o: '#181020', k: '#181020', y: '#fc9838', m: body, n: mix(body, '#a04800', 0.4), g: '#b8c0d8', deep: mix(p.ground, '#000000', 0.25), pale: mix(p.ground, '#ffffff', 0.12), leadHi: mix(p.lead, '#ffffff', 0.5), far2: mix(p.far, p.sky[p.sky.length - 1], 0.5) };
+    this.c = { a: p.edge, b: mix(p.edge, '#ffffff', 0.45), p: p.plant, w: '#fcfcfc', o: '#181020', k: '#181020', y: '#fc9838', m: body, n: mix(body, '#a04800', 0.4), g: '#b8c0d8', e: '#309048', f: '#88d870', deep: mix(p.ground, '#000000', 0.25), pale: mix(p.ground, '#ffffff', 0.12), leadHi: mix(p.lead, '#ffffff', 0.5), far2: mix(p.far, p.sky[p.sky.length - 1], 0.5) };
     // 行ごとの地面の高さ。ベースが休む所は少しくぼむ
     this.ground = []; let last = 38, k = 0;
     for (let r = 0; r < song.rows; r++) {
@@ -155,7 +157,7 @@ export class Scene {
     // 草花
     g.globalAlpha = this.mute[3] ? 0.2 : 1;
     for (const h of visible(song.noise)) {
-      const s = PLANTS[SPRITE[h.d]];
+      const s = PLANTS[st.plants?.[h.d] ?? SPRITE[h.d]];
       if (!s) continue;
       const age = pos - h.r, hop = playing && !calm && age >= 0 && age < 1 ? 3 : 0;
       this.sprite(s, X(h.r) + 4 - Math.floor(s[0].length / 2), this.top(h.r) - s.length - hop);
@@ -171,6 +173,10 @@ export class Scene {
       if (st.fx === 'petals') for (let i = 0; i < 18; i++) {
         const y = (rnd(i) * H + t * (7 + rnd(i + 3) * 6)) % (H * 0.88), x = (((rnd(i + 20) * W - t * 9 - pos * 4 + Math.sin(t * 1.4 + i) * 5) % W) + W) % W;
         this.rect(i % 3 ? '#fcfcfc' : '#f878a0', x, y, 2, 1 + (Math.floor(t * 3 + i) % 2));
+      }
+      if (st.fx === 'confetti') for (let i = 0; i < 34; i++) {
+        const y = (rnd(i) * H + t * (12 + rnd(i + 3) * 12)) % (H * 0.88), x = (((rnd(i + 20) * W - pos * 3 + Math.sin(t * 2 + i) * 4) % W) + W) % W;
+        this.rect(['#f8f858', '#00e8d8', '#fcfcfc', '#f878f8', '#f8b800'][i % 5], x, y, Math.floor(t * 4 + i) % 2 ? 2 : 1, Math.floor(t * 4 + i) % 2 ? 1 : 2);
       }
       if (st.fx === 'notes') for (let i = 0; i < 22; i++) {
         const y = H * 0.7 - ((rnd(i) * H + t * 3) % (H * 0.7)), x = rnd(i + 20) * W + Math.sin(t * 0.6 + i) * 6;

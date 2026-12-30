@@ -34,6 +34,7 @@ const slow = (s: Stage) => rowSec(s) * s.bar > 2.3;
 // ───────── 部品 ─────────
 /** 曲調に合った終止の和音 [手前, 着地] */
 function cadence({ st, va, R }: Stage): [string, string] {
+  if (va.end) return va.end;
   const major = va.scale[2] === 4;
   if (st.id === 'engawa') return va.mode === '琉球' ? ['V', 'I'] : va.mode === '都節' ? ['bII', 'i5'] : ['bVII', 'i5'];
   if (va.mode === 'blues') return ['V7', 'I7'];
@@ -63,7 +64,7 @@ function beat({ song, st }: Stage, r: number, d: string, up = 0) {
   if (st.vol.drum) song.noise.push({ r, d, v: Math.max(1, Math.min(15, st.vol.drum + up)) });
 }
 /** 曲調らしい「締めの一打」 */
-const crash = (st: Style) => (st.id === 'engawa' ? 'T' : st.id === 'cafe' ? 'r' : st.id === 'jazz' || st.id === 'waltz' ? 's' : 'C');
+const crash = (st: Style) => st.crash ?? (st.id === 'engawa' ? 'T' : st.id === 'cafe' ? 'r' : st.id === 'jazz' || st.id === 'waltz' ? 's' : 'C');
 function groove(s: Stage, at: number, bars: number, pat = s.drumP) {
   for (let b = 0; b < bars; b++) [...pat[b % pat.length]].forEach((d, i) => { if (d !== '.') beat(s, at + b * s.bar + i, d, 'hq'.includes(d) && i % 4 ? -2 : 0); });
 }
@@ -110,7 +111,7 @@ const ENDINGS: Record<Ending, (s: Stage) => number | void> = {
     const line = scaleTo(s, cs[0], goal, slow ? bar / 2 : bar, up).filter((n) => n >= 57 && n <= 90), step = slow ? 2 : 1;
     const at = f.r - line.length * step;
     line.forEach((n, i) => song.p1.push({ r: at + i * step, l: step * 0.95, n, v: Math.min(15, st.vol.lead - 2 + Math.round((i / line.length) * 4)), i: s.lead }));
-    comping(song.p2, cs, bar === 12 ? 'x---x---x---' : 'x---x---x---x---', row, bar, s.compI, st.vol.comp);
+    comping(song.p2, cs, bar === 12 ? 'x---x---x---' : 'x---x---x---x---', row, bar, s.compI, st.vol.comp, st.power);
     for (let r = 0; r < bar; r += 4) song.tri.push({ r: row + r, l: 2.5, n: low(chordAt(cs, row + r).pcs[0]), v: 15, i: 'bass' });
     if (st.id !== 'rain') for (let r = bar - 8; r < bar; r++) if (r % 2 === 0 || r >= bar - 4) beat(s, row + r, 's', Math.round((r - bar) / 2));
     tutti(s, f, f.r, 1.5, goal, crash(st));
@@ -177,7 +178,7 @@ const ENDINGS: Record<Ending, (s: Stage) => number | void> = {
   /** 問いかけ: 主題の出だしだけを口ずさみ、解決しない和音で言いさして終わる */
   ask(s) {
     const { song, bar, row, st, va } = s, home = cadence(s)[1];
-    const open = st.id === 'engawa' ? (va.mode === '都節' ? 'bII' : 'v5') : va.scale[2] === 4 ? s.R.pick(['V7', 'IVmaj7', 'ii7']) : s.R.pick(['V7', 'bVImaj7', 'bVII']);
+    const open = va.open ?? (st.id === 'engawa' ? (va.mode === '都節' ? 'bII' : 'v5') : va.scale[2] === 4 ? s.R.pick(['V7', 'IVmaj7', 'ii7']) : s.R.pick(['V7', 'bVImaj7', 'bVII']));
     const cs = chords(s, `${home}|${open}`), c = cs[1], len = Math.floor(bar / 4) * 4 - 4;
     // 主題の1小節目を主和音に合わせて置き直す
     const tones = localScale(va.mel, cs[0].rel).map((x) => mod12(x + s.key));
@@ -222,7 +223,7 @@ const ENDINGS: Record<Ending, (s: Stage) => number | void> = {
   /** リズムだけ残る: 上物が抜け、ドラムだけになってから一発で切る */
   drums(s) {
     const { song, bar, row, R, st } = s, home = cadence(s)[1], cs = chords(s, `${home}|${home}|${home}|${home}|${home}`), f = cs[4];
-    comping(song.p2, cs, s.compP, row, bar, 'stab', st.vol.comp);
+    comping(song.p2, cs, s.compP, row, bar, 'stab', st.vol.comp, st.power);
     bass(song.tri, cs, () => s.bassP, row, row + bar * 2, bar, f.pcs[0], R, st);
     groove(s, row, 3, [s.drumP[0]]);
     groove(s, row + bar * 3, 1, [R.pick(['k.k.k.k.s.s.ssss', 'k...k...s.......', 'ssss....s.s.....'])]);
@@ -243,7 +244,7 @@ const ENDINGS: Record<Ending, (s: Stage) => number | void> = {
       return { r: o.r, l: o.l * 0.9 - 0.1, n: prev };
     });
     for (let k = 0; k < times; k++) for (const x of lick) song.p1.push({ ...x, r: row + k * len + x.r, v: st.vol.lead - (k === times - 1 ? 0 : 1), i: s.lead });
-    comping(song.p2, cs, s.compP, row, times * len, s.compI, st.vol.comp);
+    comping(song.p2, cs, s.compP, row, times * len, s.compI, st.vol.comp, st.power);
     bass(song.tri, cs, () => s.bassP, row, f.r, bar, f.pcs[0], R, st);
     groove(s, row, times * 2);
     const t = near(f.pcs[0], 76);

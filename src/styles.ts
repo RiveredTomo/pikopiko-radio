@@ -1,3 +1,6 @@
+import { DOR, MAJ, MIN, MIX, PHR, PMAJ, PMIN } from './scales';
+import { MORE } from './styles2';
+
 /**
  * 曲調の定義。
  *  - コード進行: 主音を I とするローマ数字。| で小節を区切る
@@ -5,7 +8,11 @@
  *  - ベース    : r=根音 f=5度 t=3度 s=7度(なければオクターブ) o=オクターブ上 a=次の和音への経過音
  *  - アルペジオ: 数字=和音構成音を下から数えた番号
  */
-export interface Variant { mode: string; scale: number[]; mel: number[]; A: string[]; B: string[]; C: string[] }
+export interface Variant {
+  mode: string; scale: number[]; mel: number[]; A: string[]; B: string[]; C: string[];
+  /** 曲を閉じる和音 [手前, 着地]。省略時は endings.ts が選ぶ */ end?: [string, string];
+  /** 言いさして終わるときの、解決しない和音 */ open?: string;
+}
 /** 終わり方の種類。中身は endings.ts */
 export type Ending = 'long' | 'hit' | 'run' | 'fade' | 'knock' | 'strip' | 'ask' | 'winddown' | 'taiko' | 'drums' | 'tag' | 'trill';
 type Parts = { A: string[]; B: string[]; C: string[] };
@@ -16,6 +23,7 @@ export interface Palette {
 export interface Style {
   id: string; name: string; genre: string;
   keys: number[]; grooves: number[][]; bar: 16 | 12;
+  /** 1拍の行数(BPMの表示用)。省略時は4 */ beat?: number;
   range: [number, number];
   variants: Variant[];
   rhythm: Parts; cad: string[];
@@ -28,17 +36,16 @@ export interface Style {
   /** 確率: しゃくり / 装飾 / 転調 / 弱起 */
   slide: number; orn: number; mod: number; pickup: number;
   /** 発音の長さの割合 */ gate: number;
-  triKick: boolean; walk?: boolean;
+  triKick: boolean;
+  /** 和音を根音と5度だけで鳴らす(パワーコード) */ power?: boolean;
+  /** 締めの一打に使うドラム */ crash?: string;
   forms: string[];
   /** 終わり方の候補。重ねて書くと出やすくなる */ ends: Ending[];
-  pal: Palette; fx?: 'rain' | 'petals' | 'stars' | 'city' | 'notes';
+  pal: Palette; fx?: 'rain' | 'petals' | 'stars' | 'city' | 'notes' | 'confetti';
+  /** ドラムの音ごとに生える植物の差し替え */ plants?: Record<string, string>;
   orb: 'sun' | 'moon' | 'none';
   titles: [string[], string[]];
 }
-
-const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10], DOR = [0, 2, 3, 5, 7, 9, 10];
-const MIX = [0, 2, 4, 5, 7, 9, 10], PHR = [0, 1, 3, 5, 7, 8, 10];
-const PMAJ = [0, 2, 4, 7, 9], PMIN = [0, 3, 5, 7, 10];
 
 export const STYLES: Style[] = [
   {
@@ -447,6 +454,7 @@ export const STYLES: Style[] = [
     fx: 'city', orb: 'none',
     titles: [['煙と', '階段をおりて', 'いつもの', '割れた', '氷と', '看板のない', '閉店まぎわの', 'ツケのきく'], ['グラス', 'ウッドベース', 'カウンター', 'ナプキン', 'ブルース', '常連', 'ピアノ', '灰皿']],
   },
+  ...MORE,
 ];
 /** ブルースは6音音階+長3度を使い、コードごとの調整に任せる */
 export const styleById = (id: string) => STYLES.find((s) => s.id === id);

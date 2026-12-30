@@ -261,10 +261,10 @@ export function compose(styleId: string, seed: number): Song {
         else if (role === 'harm') harmony(p2, notes, cs, va, key, st);
         else if (role === 'counter') counter(p2, notes, cs, st);
         else if (role === 'arp') arpeggio(p2, cs, arpP[kind], row, len, 55, arpI, st.vol.arp);
-        else comping(p2, cs, compP[kind], row, len, compI, st.vol.comp);
+        else comping(p2, cs, compP[kind], row, len, compI, st.vol.comp, st.power);
       }
     } else if (role === 'arp') arpeggio(p2, cs, arpP.A, row, len, 57, arpI, st.vol.arp + 1);
-    else comping(p2, cs, compP.A, row, len, compI, st.vol.comp + 1);
+    else comping(p2, cs, compP.A, row, len, compI, st.vol.comp + 1, st.power);
 
     // ── ベース ──
     const pats = bassP[src], from = kind === 'I' ? row + len / 2 : row;
@@ -297,8 +297,8 @@ export function compose(styleId: string, seed: number): Song {
   noise.sort((a, b) => a.r - b.r);
   for (const t of [p1, p2, tri]) tidy(t);
   const perRow = groove.reduce((a, b) => a + b, 0) / groove.length;
-  song.bpm = Math.round(3600 / (perRow * 4));
-  const label: Record<string, string> = { major: 'メジャー', minor: 'マイナー', dorian: 'ドリアン', blues: 'ブルース' };
+  song.bpm = Math.round(3600 / (perRow * (st.beat ?? 4)));
+  const label: Record<string, string> = { major: 'メジャー', minor: 'マイナー', dorian: 'ドリアン', mixolydian: 'ミクソリディアン', blues: 'ブルース' };
   song.keyName = `${NAMES[mod12(key0)]} ${label[va.mode] ?? va.mode}`;
   return song;
 }

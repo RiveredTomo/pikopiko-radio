@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`曲データ > お気に入りの曲が変わらないよう、曲番号と曲の対応を保つ 1`] = `
+{
+  "cafe": "ac0affdbd165",
+  "celtic": "bb8bdf0ca51d",
+  "classic": "a02cc3409448",
+  "dance": "3ba66fafbb5a",
+  "desert": "4ca84923483a",
+  "drive": "0285dffe176e",
+  "engawa": "a3b388711e36",
+  "funk": "efdea1ec4960",
+  "jazz": "941591b89c86",
+  "latin": "86e42656bca2",
+  "lofi": "ef034f9f158e",
+  "morning": "46ab6fb72de1",
+  "rain": "3733df4fe248",
+  "reggae": "c0ae88b6c8d8",
+  "rock": "3e839d4f66c1",
+  "tango": "938bfab28714",
+  "waltz": "bb32ab738a04",
+  "western": "d876aa8cbc88",
+}
+`;
