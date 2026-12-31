@@ -1,5 +1,5 @@
 import { parseCode } from './composer';
-import type { Chip } from './render';
+import { CHIPS, type Chip } from './render';
 import { styleById } from './styles';
 
 export interface Item { code: string; title: string }
@@ -16,7 +16,7 @@ try {
   const o = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   saved.favs = items(o.favs); saved.past = items(o.past);
   if (o.mode === 'auto' || styleById(o.mode) || (o.mode === 'fav' && saved.favs.length)) saved.mode = o.mode;
-  if (o.chip === 'sfc') saved.chip = 'sfc';
+  if (CHIPS.includes(o.chip)) saved.chip = o.chip;
   if (o.volume >= 0 && o.volume <= 100) saved.volume = +o.volume;
   if (o.tempo >= 70 && o.tempo <= 130) saved.tempo = +o.tempo;
   if (Array.isArray(o.mute)) saved.mute = [0, 1, 2, 3].map((i) => !!o.mute[i]);

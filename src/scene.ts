@@ -4,7 +4,7 @@
  *   ベース → 地面の高さ / ドラム → 地面の草花
  */
 import type { Style } from './styles';
-import { TONES, wave } from './sfc/tones';
+import { TONES, wave } from './pcm/tones';
 import type { Note, Regs, Song } from './types';
 
 const COL = 8; // 1行(16分音符)の幅
@@ -204,7 +204,7 @@ export class Scene {
   }
 }
 
-/** スーパーファミコン風の音色番号(16から)の、1周期の中の高さ */
+/** 録音した楽器の音色番号(16から)の、1周期の中の高さ */
 const sample = (code: number, ph: number) => wave(TONES[code - 16])[Math.floor(ph * 64)];
 /** パートごとの波形。音源の状態から描く */
 export function drawScope(cv: HTMLCanvasElement, ch: number, r: Regs | null, color: string) {

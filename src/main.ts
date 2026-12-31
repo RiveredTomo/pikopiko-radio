@@ -1,7 +1,8 @@
 import { compose, makeCode, SEEDS } from './composer';
 import { Radio, songOf } from './radio';
+import { CHIPS } from './render';
 import { drawScope, Scene } from './scene';
-import { namesOf } from './sfc/setup';
+import { namesOf } from './pcm/setup';
 import { saved, save, type Item } from './store';
 import { STYLES, styleById } from './styles';
 
@@ -61,7 +62,7 @@ function showSong() {
 /** 選んでいる音源と、各パートを鳴らしている音の名前 */
 function showChip() {
   chipBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.chip === saved.chip)));
-  (saved.chip === 'sfc' ? namesOf(radio.current) : NAMES).forEach((n, i) => { chBtns[i].querySelector('b')!.textContent = n; });
+  (saved.chip === 'fc' ? NAMES : namesOf(radio.current, saved.chip)).forEach((n, i) => { chBtns[i].querySelector('b')!.textContent = n; });
 }
 function showFavs() {
   const on = saved.favs.some((x) => x.code === radio.current.code);
@@ -120,9 +121,9 @@ $('next').onclick = () => radio.next();
 $('prev').onclick = () => radio.prev();
 $('styles').onclick = (e) => { const b = button(e); if (b) { radio.setMode(b.dataset.style!); showFavs(); } };
 $('chips').onclick = (e) => {
-  const c = button(e)?.dataset.chip;
+  const c = CHIPS.find((x) => x === button(e)?.dataset.chip);
   if (!c || c === saved.chip) return;
-  saved.chip = c === 'sfc' ? 'sfc' : 'fc'; save(); showChip(); void radio.retune();
+  saved.chip = c; save(); showChip(); void radio.retune();
 };
 $('favmode').onclick = () => { radio.setMode(saved.mode === 'fav' ? 'auto' : 'fav'); showFavs(); };
 $('fav').onclick = () => {

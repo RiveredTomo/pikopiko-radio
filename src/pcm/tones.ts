@@ -1,15 +1,19 @@
 /**
- * スーパーファミコン風の楽器。短い波形を計算で作り、実機と同じ方式の4ビット圧縮(BRR)に通す。
+ * スーパーファミコン風・ゲームボーイアドバンス風で使う楽器。短い波形を計算で作り、
+ * 前者は実機と同じ方式の4ビット圧縮(BRR)、後者は低いサンプリング周波数の8ビットにする。
  * 録音した音や、ゲームから取り出した音は使っていない。
  */
 import { hash, Rng } from '../rng';
 
-/** 実機と同じ出力の速さ */
+/** 出力のサンプリング周波数 */
 export const SR = 32000;
+/** 波形の持ち方と、そのサンプリング周波数 */
+export type Codec = 'brr' | 'pcm8';
+export const RATE: Record<Codec, number> = { brr: SR, pcm8: SR / 2 };
 export interface Env { /** 立ち上がり(秒) */ a: number; /** 減衰の時定数 */ d: number; /** 持続の強さ */ s: number; /** 持続中に弱まる時定数。0なら弱まらない */ f: number; /** 離したあとの時定数 */ r: number }
 interface Spec {
   /** 画面に出す名前 */ name: string;
-  /** 1周期のサンプル数。基準の高さは SR/P */ P: number;
+  /** 32kHzでの1周期のサンプル数。基準の高さは SR/P */ P: number;
   /** 倍音の強さ(1倍音から) */ h: number[];
   /** ループに入るまでの長さ(秒) */ len: number;
   /** 倍音kが弱まる速さ(毎秒)= [0]+[1]*k。弦をはじく音に使う */ dec?: [number, number];
@@ -119,18 +123,18 @@ export function brr(x: Float64Array): Float32Array<ArrayBuffer> {
 /** 音量をそろえるための、聞こえる強さの目安 */
 const rms = (x: ArrayLike<number>, from: number, to: number) => { let s = 0; for (let i = from; i < to; i++) s += x[i] * x[i]; return Math.sqrt(s / (to - from)); };
 /** くり返しの継ぎ目をまたいで補間できるよう、末尾に続きを4つ足す */
-function finish(x: Float64Array, loop: number): Float32Array {
+function finish(x: Float64Array, loop: number, codec: Codec): Float32Array {
   let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
-  const y = brr(x.map((v) => (v / peak) * 0.95)), data = new Float32Array(y.length + 4);
+  const z = x.map((v) => (v / peak) * 0.95), y = codec === 'brr' ? brr(z) : z.map((v) => Math.round(v * 127) / 127), data = new Float32Array(y.length + 4);
   data.set(y); if (loop >= 0) for (let i = 0; i < 4; i++) data[y.length + i] = y[loop + i];
   return data;
 }
 
 /** 高い音では、折り返して濁る倍音を抜いた別の波形を使う(各音域のいちばん上の音) */
 const ZONES = [72, 84, 108];
-function build(id: string, zone: number): Tone {
-  const s = SPEC[id], R = new Rng(hash(id)), { P } = s, top = Math.max(2, Math.floor(15000 / (440 * 2 ** ((ZONES[zone] - 69) / 12))));
-  const A = Math.max(2, Math.round((s.len * SR) / P)) * P, cycles = s.ens ? 128 : s.air ? 64 : 1, L = cycles * P, N = A + L;
+function build(id: string, zone: number, codec: Codec): Tone {
+  const s = SPEC[id], R = new Rng(hash(id)), rate = RATE[codec], P = (s.P * rate) / SR, top = Math.max(2, Math.floor((rate * 0.46875) / (440 * 2 ** ((ZONES[zone] - 69) / 12))));
+  const A = Math.max(2, Math.round((s.len * rate) / P)) * P, cycles = s.ens ? 128 : s.air ? 64 : 1, L = cycles * P, N = A + L;
   const x = new Float64Array(N);
   s.h.forEach((amp, i) => {
     const k = i + 1;
@@ -140,7 +144,7 @@ function build(id: string, zone: number): Tone {
     for (const o of s.ens ? [0, off, -off] : [0]) {
       const w = (TAU * (k * cycles + o)) / L, ph = s.dec && !s.ens ? 0 : R.next() * TAU;
       for (let n = 0; n < N; n++) {
-        const t = Math.min(n, A) / SR;
+        const t = Math.min(n, A) / rate;
         x[n] += amp * Math.sin(w * n + ph) * (s.rise ? 1 - Math.exp(-t / (s.rise[0] + s.rise[1] * k)) : 1) * (s.dec ? Math.exp(-t * (s.dec[0] + s.dec[1] * k)) : 1);
       }
     }
@@ -149,32 +153,32 @@ function build(id: string, zone: number): Tone {
   if (s.air) {
     // 輪になった雑音なので、くり返しても継ぎ目がない
     const z = Float64Array.from({ length: L }, () => R.next() * 2 - 1);
-    for (let n = 0; n < N; n++) { const i = (((n - A) % L) + L) % L; x[n] += (z[i] + z[(i + 1) % L] - z[(i + 6) % L] - z[(i + 7) % L]) * s.air * base * 1.6 * Math.min(1, n / (0.02 * SR)); }
+    for (let n = 0; n < N; n++) { const i = (((n - A) % L) + L) % L; x[n] += (z[i] + z[(i + 1) % L] - z[(i + 6) % L] - z[(i + 7) % L]) * s.air * base * 1.6 * Math.min(1, n / (0.02 * rate)); }
   }
   // すぐ消える成分は、くり返しに入る前に0にする
-  for (const [q, amp, k] of s.inh ?? []) if (q < top) for (let n = 0; n < A; n++) x[n] += Math.sin((TAU * q * n) / P) * amp * base * 1.8 * Math.exp((-n / SR) * k) * (1 - n / A);
-  if (s.click) { let lp = 0; for (let n = 0; n < A; n++) { lp += (R.next() * 2 - 1 - lp) * 0.6; x[n] += lp * s.click[0] * base * 1.8 * Math.exp((-n / SR) * s.click[1]) * (1 - n / A); } }
-  const data = finish(x, A);
-  const loud = s.dec ? rms(data, 0, Math.min(N, Math.round(0.15 * SR))) : rms(data, A, N);
-  return { data, loop: A, end: N, hz: SR / P, level: (0.2 / loud) * (s.gain ?? 1), env: s.env, bend: s.bend ?? 0, vib: s.vib };
+  for (const [q, amp, k] of s.inh ?? []) if (q < top) for (let n = 0; n < A; n++) x[n] += Math.sin((TAU * q * n) / P) * amp * base * 1.8 * Math.exp((-n / rate) * k) * (1 - n / A);
+  if (s.click) { let lp = 0; for (let n = 0; n < A; n++) { lp += (R.next() * 2 - 1 - lp) * 0.6; x[n] += lp * s.click[0] * base * 1.8 * Math.exp((-n / rate) * s.click[1]) * (1 - n / A); } }
+  const data = finish(x, A, codec);
+  const loud = s.dec ? rms(data, 0, Math.min(N, Math.round(0.15 * rate))) : rms(data, A, N);
+  return { data, loop: A, end: N, hz: rate / P, level: (0.2 / loud) * (s.gain ?? 1), env: s.env, bend: s.bend ?? 0, vib: s.vib };
 }
-function buildHit(id: string): Tone {
-  const s = HIT[id], R = new Rng(hash(`hit${id}`)), N = Math.ceil((s.len * SR) / 16) * 16, x = new Float64Array(N);
+function buildHit(id: string, codec: Codec): Tone {
+  const s = HIT[id], R = new Rng(hash(`hit${id}`)), rate = RATE[codec], N = Math.ceil((s.len * rate) / 16) * 16, x = new Float64Array(N);
   let px = 0, y = 0;
   for (let n = 0; n < N; n++) {
-    const v = s.w(n / SR, R.next() * 2 - 1);
+    const v = s.w(n / rate, R.next() * 2 - 1);
     if (s.hp) { y = s.hp * 0.6 * (y + v - px); px = v; x[n] = y; } else x[n] = v;
-    x[n] *= Math.min(1, (N - n) / 200);
+    x[n] *= Math.min(1, ((N - n) * SR) / rate / 200);
   }
-  return { data: finish(x, -1), loop: -1, end: N, hz: 1, level: s.level, env: { a: 0, d: 1, s: 1, f: 0, r: 0.05 }, bend: 0 };
+  return { data: finish(x, -1, codec), loop: -1, end: N, hz: 1, level: s.level, env: { a: 0, d: 1, s: 1, f: 0, r: 0.05 }, bend: 0 };
 }
 
 const cache = new Map<string, Tone>();
 /** 使う楽器だけを、最初に使うときに作る。n=鳴らす高さ */
-export function tone(id: string, n = 60): Tone {
-  const zone = Math.max(0, ZONES.findIndex((z) => n <= z)), key = id + zone;
+export function tone(id: string, n = 60, codec: Codec = 'brr'): Tone {
+  const zone = Math.max(0, ZONES.findIndex((z) => n <= z)), key = id + zone + codec;
   let t = cache.get(key);
-  if (!t) cache.set(key, (t = id.startsWith('hit:') ? buildHit(id.slice(4)) : build(id, zone)));
+  if (!t) cache.set(key, (t = id.startsWith('hit:') ? buildHit(id.slice(4), codec) : build(id, zone, codec)));
   return t;
 }
 export const TONES = Object.keys(SPEC), HITS = Object.keys(HIT);

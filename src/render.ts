@@ -1,12 +1,14 @@
 import { FRAME_HZ } from './apu';
 import { Player } from './player';
-import { renderSfc } from './sfc/render';
+import { renderGba } from './pcm/gba';
+import { renderSfc } from './pcm/sfc';
 import type { Regs, Song } from './types';
 
 /** ファミコン風で書き出す音声のサンプリング周波数 */
 export const FS = 44100;
-/** 音源。fc=ファミコン風 sfc=スーパーファミコン風 */
-export type Chip = 'fc' | 'sfc';
+/** 音源。fc=ファミコン風 sfc=スーパーファミコン風 gba=ゲームボーイアドバンス風 */
+export const CHIPS = ['fc', 'sfc', 'gba'] as const;
+export type Chip = (typeof CHIPS)[number];
 export interface Options { tempo: number; mute: boolean[]; chip: Chip }
 /** 1曲分の音声(16ビット)と形式、画面表示用に1/60秒ごとに記録した音源の状態 */
 export interface Rendered { pcm: Int16Array<ArrayBuffer>; frames: Float32Array<ArrayBuffer>; fs: number; ch: number }
@@ -18,6 +20,7 @@ const limit = (y: number) => { const a = Math.abs(y); return a < 0.8 ? y : Math.
 
 export function renderSong(song: Song, { tempo, mute, chip }: Options): Rendered {
   if (chip === 'sfc') return renderSfc(song, tempo, mute);
+  if (chip === 'gba') return renderGba(song, tempo, mute);
   const p = new Player(FS, song, tempo, mute), frames: number[] = [];
   p.onframe = (r) => frames.push(r.pos, ...r.p1, ...r.p2, ...r.tri, ...r.noise);
   let pcm = new Int16Array(FS * 120), n = 0;

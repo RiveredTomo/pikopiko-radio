@@ -1,4 +1,5 @@
-/** 曲調ごとの楽器の割り当て。曲データの音色名(instruments.ts)を、スーパーファミコン風の楽器に読み替える */
+/** 曲調ごとの楽器の割り当て。曲データの音色名(instruments.ts)を、録音音源の楽器に読み替える */
+import type { Chip } from '../render';
 import type { Song } from '../types';
 import { toneName } from './tones';
 
@@ -36,14 +37,25 @@ const SETUP: Record<string, Setup> = {
   lofi: { map: { sing: 'sax' }, bass: 'fretless', pad: 'strings', echo: [12, 0.38, 0.28], kit: 0.82 },
 };
 export const setupOf = (style: string) => SETUP[style];
-export const pick = (style: string, inst: string) => SETUP[style].map?.[inst] ?? BASE[inst];
+
+/** ゲームボーイアドバンス風で変える所。psg: は内蔵のゲームボーイ音源(0-2=矩形波 w=波形メモリ) */
+const GBA: Record<string, { map?: Record<string, string>; bass?: string }> = {
+  morning: { map: { lead25: 'brass' } },
+  drive: { map: { sing: 'psg:2', lead50: 'psg:1', lead12: 'psg:0' } },
+  dance: { map: { sweep: 'psg:1', lead25: 'psg:1', lead12: 'psg:0', lead50: 'psg:2' }, bass: 'psg:w' },
+  funk: { map: { lead50: 'brass' } },
+  lofi: { bass: 'psg:w' },
+};
+export const pick = (style: string, inst: string, chip: Chip = 'sfc') => (chip === 'gba' ? GBA[style]?.map?.[inst] : undefined) ?? SETUP[style].map?.[inst] ?? BASE[inst];
+export const bassOf = (style: string, chip: Chip) => (chip === 'gba' ? GBA[style]?.bass : undefined) ?? SETUP[style].bass;
+const nameOf = (id: string) => (id === 'psg:w' ? '波形メモリ' : id.startsWith('psg:') ? '矩形波' : toneName(id));
 
 /** 画面に出す、各パートの主な楽器の名前 */
-export function namesOf(song: Song): string[] {
+export function namesOf(song: Song, chip: Chip): string[] {
   const main = (a: { i: string }[]) => {
     const n: Record<string, number> = {};
     for (const x of a) n[x.i] = (n[x.i] ?? 0) + 1;
-    return toneName(pick(song.style, Object.entries(n).sort((p, q) => q[1] - p[1])[0][0]));
+    return nameOf(pick(song.style, Object.entries(n).sort((p, q) => q[1] - p[1])[0][0], chip));
   };
-  return [main(song.p1), main(song.p2), toneName(SETUP[song.style].bass), 'ドラムセット'];
+  return [main(song.p1), main(song.p2), nameOf(bassOf(song.style, chip)), 'ドラムセット'];
 }

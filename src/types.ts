@@ -28,7 +28,7 @@ export interface Song {
   sections: Section[]; chords: Chord[];
   p1: Note[]; p2: Note[]; tri: Note[]; noise: Hit[];
 }
-/** 音源の現在のレジスタ値。画面表示用。スーパーファミコン風では duty と tri の on に、音色番号(16から)が入る */
+/** 音源の現在のレジスタ値。画面表示用。録音した楽器では duty と tri の on に、音色番号(16から)が入る */
 export interface Regs {
   pos: number;
   p1: [period: number, vol: number, duty: number];

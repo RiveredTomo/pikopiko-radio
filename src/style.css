@@ -47,7 +47,7 @@ button:disabled { opacity: .4; cursor: default; }
 #hint span { flex: 1 1 240px; } #hint button { background: var(--ground); }
 #meta { margin-top: 8px; }
 
-#chips { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
+#chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 #chips button { min-height: 64px; padding: 8px 4px; line-height: 1.3; }
 #chips small { display: block; font-size: 14px; opacity: .8; margin: 0; }
 #chips [aria-pressed=true] { background: #fcfcfc; color: #181020; }
@@ -85,6 +85,9 @@ li button + button { flex: none; }
 #favs { max-height: 336px; overflow-y: auto; }
 
 @media (max-width: 1000px) { #styles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  #chips { grid-template-columns: minmax(0, 1fr); } #chips button { min-height: 48px; padding: 8px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 8px; }
+}
 @media (max-width: 620px) {
   #now { flex-wrap: wrap; gap: 24px 16px; } .song { order: -2; flex: 1; } #fav { order: -1; }
   .transport { flex: 1 0 100%; justify-content: center; gap: 24px; padding-bottom: 8px; } #prev, #next { width: 64px; height: 64px; }
