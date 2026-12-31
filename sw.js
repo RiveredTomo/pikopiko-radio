@@ -1,5 +1,5 @@
 // 全ファイルを端末に保存し、次からは通信なしで開く。新しい版は裏で取り込み、次に開いたときに切り替わる。
-const NAME = 'pikopiko-34e14407ad6d', FILES = ["./","assets/index-C2d37iPy.js","assets/dotgothic16-CWW7uCG0.woff2","assets/index-xI3-fTCS.css","assets/render.worker-Bu8ZSFXq.js","DotGothic16-OFL.txt","icon-192.png","icon-512.png","manifest.webmanifest","art/cafe.png","art/celtic.png","art/classic.png","art/dance.png","art/desert.png","art/drive.png","art/engawa.png","art/funk.png","art/jazz.png","art/latin.png","art/lofi.png","art/morning.png","art/rain.png","art/reggae.png","art/rock.png","art/tango.png","art/waltz.png","art/western.png"];
+const NAME = 'pikopiko-d53935e8c981', FILES = ["./","assets/index-COTwRkGh.js","assets/dotgothic16-3fHVnaft.woff2","assets/index-dIx3Qj7u.css","assets/render.worker-BlLd96XN.js","DotGothic16-OFL.txt","icon-192.png","icon-512.png","manifest.webmanifest","art/cafe.png","art/celtic.png","art/classic.png","art/dance.png","art/desert.png","art/drive.png","art/engawa.png","art/funk.png","art/jazz.png","art/latin.png","art/lofi.png","art/morning.png","art/rain.png","art/reggae.png","art/rock.png","art/tango.png","art/waltz.png","art/western.png"];
 self.addEventListener('install', (e) => e.waitUntil(
   caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()),
 ));
