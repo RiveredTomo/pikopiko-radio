@@ -10,6 +10,9 @@ export const SR = 32000;
 /** 波形の持ち方と、そのサンプリング周波数 */
 export type Codec = 'brr' | 'pcm8';
 export const RATE: Record<Codec, number> = { brr: SR, pcm8: SR / 2 };
+/** ゲームボーイアドバンス風で録音音源を混ぜる速さ。打楽器はこの速さで持ち、補間せずに出す */
+export const MIX = 13379;
+const HIT_RATE: Record<Codec, number> = { brr: SR, pcm8: MIX };
 export interface Env { /** 立ち上がり(秒) */ a: number; /** 減衰の時定数 */ d: number; /** 持続の強さ */ s: number; /** 持続中に弱まる時定数。0なら弱まらない */ f: number; /** 離したあとの時定数 */ r: number }
 interface Spec {
   /** 画面に出す名前 */ name: string;
@@ -73,11 +76,16 @@ const SPEC: Record<string, Spec> = {
   abass: { name: 'ウッドベース', P: 256, h: pluck(0.36, 14, 1.25), len: 0.2, dec: [1.4, 1.3], click: [0.3, 60], env: RING(0.9, 0.05), bend: 0.15 },
   fretless: { name: 'フレットレス', P: 256, h: [1, 0.6, 0.35, 0.16, 0.08, 0.04], len: 0.12, rise: [0.004, 0.012], env: { a: 0.012, d: 0.4, s: 0.8, f: 2, r: 0.05 }, bend: -0.25, vib: [0.35, 0.12, 5] },
   synbass: { name: 'シンセベース', P: 256, h: H(24, (k) => (1 / k) * Math.exp(-k * 0.05)), len: 0.12, dec: [0, 0.7], env: { a: 0, d: 0.15, s: 0.75, f: 0, r: 0.02 } },
-  // ゲームボーイアドバンス風でよく使う楽器
-  trumpet: { name: 'トランペット', P: 64, h: [0.5, 0.8, 1, 1, 0.92, 0.78, 0.62, 0.5, 0.38, 0.3, 0.22, 0.15], len: 0.1, rise: [0.004, 0.004], click: [0.15, 70], env: { a: 0.01, d: 0.12, s: 0.8, f: 0, r: 0.045 }, vib: [0.3, 0.25, 5.2], bend: -0.25, gain: 0.85 },
-  horn: { name: 'ホルン', P: 64, h: [1, 0.85, 0.5, 0.3, 0.16, 0.09, 0.05], len: 0.12, rise: [0.014, 0.008], env: HOLD(0.025, 0.08), vib: [0.35, 0.14, 5] },
-  pizz: { name: 'ピチカート', P: 128, h: pluck(0.2, 16, 0.95), len: 0.14, dec: [7, 1.4], click: [0.35, 90], env: RING(0.15, 0.06), gain: 1.2 },
-  marimba: { name: 'マリンバ', P: 64, h: [1, 0.05, 0.03, 0.26], len: 0.1, dec: [5, 2.6], inh: [[9.2, 0.2, 60]], click: [0.35, 200], env: RING(0.2, 0.08), gain: 1.15 },
+  // ゲームボーイアドバンス風の楽器。立ち上がりはほぼ一瞬、離すとすぐ切れる
+  trumpet: { name: 'トランペット', P: 64, h: [0.5, 0.8, 1, 1, 0.92, 0.78, 0.62, 0.5, 0.38, 0.3, 0.22, 0.15], len: 0.1, rise: [0.003, 0.004], click: [0.15, 70], env: { a: 0, d: 0.1, s: 0.76, f: 0, r: 0.024 }, vib: [0.3, 0.25, 5.2], bend: -0.25, gain: 0.95 },
+  horn: { name: 'ホルン', P: 64, h: [1, 0.85, 0.5, 0.3, 0.16, 0.09, 0.05], len: 0.12, rise: [0.01, 0.007], env: { a: 0, d: 0.12, s: 0.87, f: 0, r: 0.038 }, vib: [0.35, 0.14, 5] },
+  gflute: { name: 'フルート', P: 64, h: [1, 0.42, 0.18, 0.07, 0.04], len: 0.14, rise: [0.007, 0.006], air: 0.03, click: [0.2, 40], env: { a: 0, d: 1, s: 1, f: 0, r: 0.03 }, vib: [0.22, 0.24, 5.4] },
+  gstr: { name: 'ストリングス', P: 128, h: body(H(20, (k) => 1 / k ** 0.85), [2, 2, 0.9], [7, 4, 0.9]), len: 0.1, rise: [0.022, 0.002], ens: 10, env: { a: 0, d: 1, s: 1, f: 0, r: 0.05 } },
+  tuba: { name: 'チューバ', P: 256, h: [1, 0.95, 0.7, 0.45, 0.28, 0.16, 0.09, 0.05], len: 0.12, rise: [0.008, 0.005], click: [0.1, 60], env: { a: 0, d: 0.2, s: 0.9, f: 0, r: 0.038 } },
+  timpani: { name: 'ティンパニ', P: 256, h: [1, 0, 0.05], len: 0.3, dec: [1, 1], inh: [[1.5, 0.5, 9], [1.98, 0.35, 12], [2.44, 0.22, 16]], click: [0.6, 120], env: RING(0.38, 0.13), gain: 1.1 },
+  pizz: { name: 'ピチカート', P: 128, h: pluck(0.2, 16, 0.95), len: 0.14, dec: [7, 1.4], click: [0.35, 90], env: RING(0.13, 0.02), gain: 1.2 },
+  xylo: { name: '木琴', P: 64, h: [1, 0.04, 0.4], len: 0.1, dec: [8, 3], inh: [[6.2, 0.2, 70]], click: [0.4, 240], env: RING(0.12, 0.07), gain: 1.2 },
+  glock: { name: '鉄琴', P: 64, h: [1, 0.06, 0.03], len: 0.2, dec: [1.5, 2], inh: [[2.76, 0.4, 14], [5.4, 0.25, 30]], click: [0.15, 300], env: RING(0.5, 0.3), gain: 1.05 },
 };
 
 /** 打楽器。t=経過秒 i=番号 n=雑音 を受け取り、波形を返す */
@@ -172,7 +180,7 @@ function build(id: string, zone: number, codec: Codec): Tone {
   return { data, loop: A, end: N, hz: rate / P, level: (0.2 / loud) * (s.gain ?? 1), env: s.env, bend: s.bend ?? 0, vib: s.vib };
 }
 function buildHit(id: string, codec: Codec): Tone {
-  const s = HIT[id], R = new Rng(hash(`hit${id}`)), rate = RATE[codec], N = Math.ceil((s.len * rate) / 16) * 16, x = new Float64Array(N);
+  const s = HIT[id], R = new Rng(hash(`hit${id}`)), rate = HIT_RATE[codec], N = Math.ceil((s.len * rate) / 16) * 16, x = new Float64Array(N);
   let px = 0, y = 0;
   for (let n = 0; n < N; n++) {
     const v = s.w(n / rate, R.next() * 2 - 1);

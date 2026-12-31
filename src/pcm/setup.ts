@@ -39,28 +39,40 @@ const SETUP: Record<string, Setup> = {
 export const setupOf = (style: string) => SETUP[style];
 
 /**
- * ゲームボーイアドバンス風で変える所。明るい金管・ピチカート・マリンバと、内蔵のゲームボーイ音源を前に出す。
- * psg: は内蔵音源(0-2=矩形波 w=波形メモリ)
+ * ゲームボーイアドバンス風の編成。2002年ごろの冒険ゲームによくある、金管・弦・フルート・ハープ・ティンパニの
+ * 小さなオーケストラに、内蔵のゲームボーイ音源を重ねる。psg: は内蔵音源(0-2=矩形波 w=波形メモリ)
  */
-const GBA: Record<string, { map?: Record<string, string>; bass?: string }> = {
-  morning: { map: { lead50: 'trumpet', lead25: 'flute', sweep: 'psg:1', stab: 'piano', pluck: 'marimba', pluck12: 'pizz' } },
-  drive: { map: { sing: 'psg:2', sweep: 'psg:1', lead50: 'psg:1', lead12: 'psg:0' } },
-  rain: { map: { sing: 'horn' }, bass: 'psg:w' },
-  cafe: { map: { lead25: 'horn', pluck: 'marimba' } },
-  dance: { map: { sweep: 'psg:1', lead25: 'psg:1', lead12: 'psg:0', lead50: 'psg:2' }, bass: 'psg:w' },
-  waltz: { map: { stab: 'pizz', pluck: 'pizz' } },
-  classic: { map: { lead25: 'trumpet' } },
-  rock: { map: { lead50: 'psg:2', lead25: 'psg:1' } },
-  funk: { map: { lead50: 'trumpet' } },
-  reggae: { map: { pluck: 'marimba' } },
-  latin: { map: { lead50: 'trumpet', lead25: 'trumpet', pluck: 'marimba' } },
-  tango: { map: { stab: 'pizz' } },
-  celtic: { map: { comp: 'pizz', piano: 'pizz' } },
-  western: { map: { lead25: 'horn' } },
-  lofi: { bass: 'psg:w' },
+const GBA_BASE: Record<string, string> = {
+  lead50: 'trumpet', lead25: 'gflute', lead12: 'psg:0', sweep: 'psg:1', brass: 'trumpet', flute: 'gflute', sing: 'gstr',
+  pluck: 'pizz', pluck12: 'harp', bell: 'glock', harpsi: 'harp', koto: 'harp', shaku: 'gflute', stab: 'piano', comp: 'guitar', pad: 'gstr',
+  dist: 'trumpet', chug: 'pizz', clav: 'guitar', skank: 'organ', steel: 'xylo', piano: 'piano', epiano: 'piano', reed: 'accordion',
+  fiddle: 'gstr', whistle: 'gflute', twang: 'trumpet', banjo: 'guitar', oud: 'guitar', zurna: 'trumpet',
 };
-export const pick = (style: string, inst: string, chip: Chip = 'sfc') => (chip === 'gba' ? GBA[style]?.map?.[inst] ?? (inst === 'brass' ? 'trumpet' : undefined) : undefined) ?? SETUP[style].map?.[inst] ?? BASE[inst];
-export const bassOf = (style: string, chip: Chip) => (chip === 'gba' ? GBA[style]?.bass : undefined) ?? SETUP[style].bass;
+/** timp=ティンパニを入れる曲調 */
+const GBA: Record<string, { map?: Record<string, string>; bass: string; timp?: boolean }> = {
+  morning: { bass: 'ebass', timp: true },
+  drive: { map: { lead25: 'trumpet', lead50: 'psg:2' }, bass: 'slap' },
+  rain: { map: { sing: 'horn', pluck: 'harp' }, bass: 'psg:w' },
+  cafe: { map: { stab: 'guitar', pluck: 'xylo', lead50: 'gflute' }, bass: 'fretless' },
+  engawa: { bass: 'pizz', timp: true },
+  dance: { map: { lead25: 'psg:1', lead50: 'psg:2' }, bass: 'synbass' },
+  waltz: { map: { stab: 'pizz', comp: 'gstr' }, bass: 'tuba', timp: true },
+  classic: { map: { lead25: 'trumpet', lead50: 'gstr' }, bass: 'tuba', timp: true },
+  jazz: { map: { sing: 'horn', comp: 'piano' }, bass: 'fretless' },
+  rock: { map: { lead50: 'psg:2', lead25: 'psg:1' }, bass: 'slap', timp: true },
+  funk: { map: { sing: 'horn' }, bass: 'slap' },
+  reggae: { map: { pluck: 'xylo' }, bass: 'fretless' },
+  latin: { map: { lead25: 'trumpet', pluck: 'xylo' }, bass: 'fretless' },
+  tango: { map: { stab: 'pizz' }, bass: 'tuba', timp: true },
+  celtic: { map: { bell: 'harp', comp: 'pizz', piano: 'harp' }, bass: 'tuba', timp: true },
+  western: { map: { stab: 'guitar', lead25: 'horn' }, bass: 'tuba', timp: true },
+  desert: { map: { stab: 'guitar', pluck: 'harp' }, bass: 'pizz', timp: true },
+  lofi: { map: { sing: 'horn' }, bass: 'fretless' },
+};
+export const pick = (style: string, inst: string, chip: Chip = 'sfc') => (chip === 'gba' ? GBA[style].map?.[inst] ?? GBA_BASE[inst] : SETUP[style].map?.[inst] ?? BASE[inst]);
+export const bassOf = (style: string, chip: Chip) => (chip === 'gba' ? GBA : SETUP)[style].bass;
+export const padOf = (style: string, chip: Chip) => (chip === 'gba' ? 'gstr' : SETUP[style].pad);
+export const timpani = (style: string) => !!GBA[style].timp;
 const nameOf = (id: string) => (id === 'psg:w' ? '波形メモリ' : id.startsWith('psg:') ? '矩形波' : toneName(id));
 
 /** 画面に出す、各パートの主な楽器の名前 */

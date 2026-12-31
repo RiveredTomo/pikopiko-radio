@@ -5,11 +5,17 @@ import { FS, regsAt, renderSong, type Chip } from '../src/render';
 import { STYLES } from '../src/styles';
 import type { Song } from '../src/types';
 
-/** 1周波数の強さ(Goertzel)。左右を足した音の、1秒目から1秒間 */
-function power(pcm: Int16Array, fs: number, f: number) {
-  const k = 2 * Math.cos((2 * Math.PI * f) / fs); let a = 0, b = 0;
-  for (let i = 0; i < fs; i++) { const v = (pcm[(fs + i) * 2] + pcm[(fs + i) * 2 + 1]) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / fs)), c = v + k * a - b; b = a; a = c; }
-  return Math.sqrt(a * a + b * b - k * a * b);
+/** 鳴り始めの0.5秒で、fの前後1半音のうちいちばん強い高さを探し、fからのずれをセントで返す。はじく楽器はすぐ消えるので早めに測る */
+function offset(pcm: Int16Array, fs: number, f: number) {
+  const N = fs / 2, x = Float64Array.from({ length: N }, (_, i) => (pcm[(1600 + i) * 2] + pcm[(1600 + i) * 2 + 1]) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N)));
+  let best = 0, cents = 99;
+  for (let c = -100; c <= 100; c += 5) {
+    const k = 2 * Math.cos((2 * Math.PI * f * 2 ** (c / 1200)) / fs); let a = 0, b = 0;
+    for (let i = 0; i < N; i++) { const y = x[i] + k * a - b; b = a; a = y; }
+    const m = a * a + b * b - k * a * b;
+    if (m > best) { best = m; cents = c; }
+  }
+  return best > 0 ? cents : NaN;
 }
 /** ステレオの音源に共通のテスト */
 export function playing(name: string, chip: Chip) {
@@ -36,9 +42,9 @@ export function playing(name: string, chip: Chip) {
       for (const { id } of STYLES) {
         const s = compose(id, 1), none = { rows: 48, p1: [], p2: [], tri: [], noise: [], chords: [], fade: undefined, rit: undefined };
         const note = { ...s.p1[0], r: 0, l: 48, s: 0, a: undefined };
-        const at = (o: Partial<Song>, n: number) => { const r = renderSong({ ...s, ...none, ...o }, { tempo: 1, mute: [], chip }), f = 440 * 2 ** ((n - 69) / 12); return Math.min(power(r.pcm, r.fs, f) / power(r.pcm, r.fs, f * 2 ** (1 / 12)), power(r.pcm, r.fs, f) / power(r.pcm, r.fs, f / 2 ** (1 / 12))); };
-        expect(at({ p1: [{ ...note, n: 69 }] }, 69), `${id} メロディ`).toBeGreaterThan(8);
-        expect(at({ tri: [{ ...note, n: 45 }] }, 45), `${id} ベース`).toBeGreaterThan(8);
+        const at = (o: Partial<Song>, n: number) => { const r = renderSong({ ...s, ...none, ...o }, { tempo: 1, mute: [], chip }); return Math.abs(offset(r.pcm, r.fs, 440 * 2 ** ((n - 69) / 12))); };
+        expect(at({ p1: [{ ...note, n: 69 }] }, 69), `${id} メロディ`).toBeLessThanOrEqual(20);
+        expect(at({ tri: [{ ...note, n: 45 }] }, 45), `${id} ベース`).toBeLessThanOrEqual(25);
       }
     });
     it('同じ曲は何度作っても同じ音になり、消音したパートは鳴らない', () => {
