@@ -1,7 +1,7 @@
 /**
  * 録音音源に共通の演奏。曲データを声に割り振り、音の強さと高さを2ミリ秒ごとに動かす。
  *   0=メロディ 1,2=伴奏(3,4も和音で使う) 3,4=のばす和音 5=ベース 6=太鼓類 7=シンバル類
- *   8以降は、ゲームボーイアドバンス風だけが使う内蔵音源(gba.ts)
+ *   8以降は、ゲームボーイアドバンス風だけが使う内蔵音源(8=メロディ 10=ベース 11=シンバル類。gba.ts)
  */
 import { FRAME_HZ, hz, pulsePeriod, triPeriod } from '../apu';
 import type { Chip } from '../render';
@@ -35,8 +35,8 @@ function arrange(song: Song, at: (r: number) => number, mute: boolean[], chip: C
     let k = 0;
     for (const x of song.p2) {
       const id = pick(song.style, x.i, chip);
-      // 高速アルペジオで代用していた和音は、本物の和音で鳴らす
-      if (x.a) x.a.slice(0, 4).forEach((a, i) => add(x.r, x.l, 1 + i, id, x.n + a, 0.74 * vel(x.v), [-0.75, 0.65, -0.35, 0.8][i], true));
+      // 高速アルペジオで代用していた和音は、本物の和音で鳴らす(ゲームボーイアドバンス風は声が少ないので、上の音を内蔵音源に任せる)
+      if (x.a) x.a.slice(0, chip === 'gba' ? 2 : 4).forEach((a, i) => add(x.r, x.l, 1 + i, id, x.n + a, 0.74 * vel(x.v), [-0.75, 0.65, -0.35, 0.8][i], true));
       else add(x.r, x.l, 1 + (k++ % 2), id, x.n, 0.92 * vel(x.v), k % 2 ? -0.6 : 0.55, true, x.s);
     }
     if (set.pad) pads(song, set.pad, add);
@@ -84,7 +84,7 @@ export const limit = (y: number) => { const a = Math.abs(y); return a < 0.8 ? y 
 const code = (v: Voice) => (v.id.startsWith('psg:') ? ({ 0: 0, 1: 1, 2: 2, p: 0, w: 1 }[v.id[4]] ?? 0) : 16 + TONES.indexOf(v.id));
 
 export class Band {
-  readonly vs: Voice[] = Array.from({ length: 12 }, () => ({ on: false, tone: null as unknown as Tone, id: '', pos: 0, n: 60, s: 0, t0: -1, end: 0, e: 0, g: 0, amp: 0, l: 0, r: 0, echo: false, rate: 1 }));
+  readonly vs: Voice[] = Array.from({ length: 13 }, () => ({ on: false, tone: null as unknown as Tone, id: '', pos: 0, n: 60, s: 0, t0: -1, end: 0, e: 0, g: 0, amp: 0, l: 0, r: 0, echo: false, rate: 1 }));
   /** 曲の長さ(32kHzのサンプル数) */ readonly total: number;
   private T: Float64Array; private spf: number; private ev: Ev[];
   private frames: number[] = [];

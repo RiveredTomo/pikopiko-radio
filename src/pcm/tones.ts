@@ -73,6 +73,11 @@ const SPEC: Record<string, Spec> = {
   abass: { name: 'ウッドベース', P: 256, h: pluck(0.36, 14, 1.25), len: 0.2, dec: [1.4, 1.3], click: [0.3, 60], env: RING(0.9, 0.05), bend: 0.15 },
   fretless: { name: 'フレットレス', P: 256, h: [1, 0.6, 0.35, 0.16, 0.08, 0.04], len: 0.12, rise: [0.004, 0.012], env: { a: 0.012, d: 0.4, s: 0.8, f: 2, r: 0.05 }, bend: -0.25, vib: [0.35, 0.12, 5] },
   synbass: { name: 'シンセベース', P: 256, h: H(24, (k) => (1 / k) * Math.exp(-k * 0.05)), len: 0.12, dec: [0, 0.7], env: { a: 0, d: 0.15, s: 0.75, f: 0, r: 0.02 } },
+  // ゲームボーイアドバンス風でよく使う楽器
+  trumpet: { name: 'トランペット', P: 64, h: [0.5, 0.8, 1, 1, 0.92, 0.78, 0.62, 0.5, 0.38, 0.3, 0.22, 0.15], len: 0.1, rise: [0.004, 0.004], click: [0.15, 70], env: { a: 0.01, d: 0.12, s: 0.8, f: 0, r: 0.045 }, vib: [0.3, 0.25, 5.2], bend: -0.25, gain: 0.85 },
+  horn: { name: 'ホルン', P: 64, h: [1, 0.85, 0.5, 0.3, 0.16, 0.09, 0.05], len: 0.12, rise: [0.014, 0.008], env: HOLD(0.025, 0.08), vib: [0.35, 0.14, 5] },
+  pizz: { name: 'ピチカート', P: 128, h: pluck(0.2, 16, 0.95), len: 0.14, dec: [7, 1.4], click: [0.35, 90], env: RING(0.15, 0.06), gain: 1.2 },
+  marimba: { name: 'マリンバ', P: 64, h: [1, 0.05, 0.03, 0.26], len: 0.1, dec: [5, 2.6], inh: [[9.2, 0.2, 60]], click: [0.35, 200], env: RING(0.2, 0.08), gain: 1.15 },
 };
 
 /** 打楽器。t=経過秒 i=番号 n=雑音 を受け取り、波形を返す */
@@ -130,10 +135,14 @@ function finish(x: Float64Array, loop: number, codec: Codec): Float32Array {
   return data;
 }
 
-/** 高い音では、折り返して濁る倍音を抜いた別の波形を使う(各音域のいちばん上の音) */
-const ZONES = [72, 84, 108];
+/** 高い音では、折り返して濁る倍音を抜いた別の波形を使う(各音域のいちばん上の音と、残す高さの上限) */
+const ZONES: Record<Codec, { top: number[]; keep: number }> = {
+  brr: { top: [72, 84, 108], keep: 0.46875 },
+  // 少しだけ折り返しを残して、当時らしいざらつきを出す
+  pcm8: { top: [67, 79, 91, 108], keep: 0.55 },
+};
 function build(id: string, zone: number, codec: Codec): Tone {
-  const s = SPEC[id], R = new Rng(hash(id)), rate = RATE[codec], P = (s.P * rate) / SR, top = Math.max(2, Math.floor((rate * 0.46875) / (440 * 2 ** ((ZONES[zone] - 69) / 12))));
+  const s = SPEC[id], R = new Rng(hash(id)), rate = RATE[codec], P = (s.P * rate) / SR, top = Math.max(2, Math.floor((rate * ZONES[codec].keep) / (440 * 2 ** ((ZONES[codec].top[zone] - 69) / 12))));
   const A = Math.max(2, Math.round((s.len * rate) / P)) * P, cycles = s.ens ? 128 : s.air ? 64 : 1, L = cycles * P, N = A + L;
   const x = new Float64Array(N);
   s.h.forEach((amp, i) => {
@@ -176,7 +185,7 @@ function buildHit(id: string, codec: Codec): Tone {
 const cache = new Map<string, Tone>();
 /** 使う楽器だけを、最初に使うときに作る。n=鳴らす高さ */
 export function tone(id: string, n = 60, codec: Codec = 'brr'): Tone {
-  const zone = Math.max(0, ZONES.findIndex((z) => n <= z)), key = id + zone + codec;
+  const zone = Math.max(0, ZONES[codec].top.findIndex((z) => n <= z)), key = id + zone + codec;
   let t = cache.get(key);
   if (!t) cache.set(key, (t = id.startsWith('hit:') ? buildHit(id.slice(4), codec) : build(id, zone, codec)));
   return t;

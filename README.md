@@ -32,7 +32,7 @@
 | `src/apu.ts` `src/instruments.ts` `src/player.ts` | ファミコン風: 音源の再現、音色、演奏ドライバ |
 | `src/pcm/tones.ts` `src/pcm/setup.ts` `src/pcm/band.ts` | 録音音源の楽器、曲調ごとの割り当て、共通の演奏 |
 | `src/pcm/sfc.ts` | スーパーファミコン風: 8音、ガウス補間、残響 |
-| `src/pcm/gba.ts` | ゲームボーイアドバンス風: 16kHz・8ビットの録音音源と、内蔵のゲームボーイ音源 |
+| `src/pcm/gba.ts` | ゲームボーイアドバンス風: 13kHz・8ビットの録音音源と、内蔵のゲームボーイ音源 |
 | `src/render.ts` `src/render.worker.ts` | 曲を音声データにする |
 | `src/deck.ts` | 音声をつないで途切れなく再生する |
 | `src/radio.ts` | 曲順、作りため、スリープ、ロック画面の操作 |
